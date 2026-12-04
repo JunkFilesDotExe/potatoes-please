@@ -1,0 +1,81 @@
+# AGENTS.md
+
+Engineering rules and architecture guide for coding agents working in **Potatoes, Please**.
+
+## Project Overview
+
+**Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
+
+This repository is currently at **Phase 0 (bootstrap complete, no application code scaffolded yet)**. Update the directory map and verification commands below as soon as the scaffold lands.
+
+## Planned Architecture & Hard Boundaries
+
+Target stack: **Strict TypeScript + Vite + Vitest + Preact + Canvas 2D + ESLint**, shipped as a hosted static web app / PWA.
+
+```text
+src/
+  domain/         # Pure deterministic game simulation (ZERO DOM, Canvas, Preact, or Audio)
+    potato/       # Unified 2D heightfield & multi-layer material buffer (dirt, skin, flesh, defects)
+    tools/        # Paring knife vs. Y-peeler cut depth and flesh-waste model
+    rules/        # Daily directives, grading engine, citations
+    economy/      # Shift ledger, upgrade/blueprint catalog
+    factory/      # Directed station-and-belt processing graph (Phase 2/3)
+    engine/       # Fixed-timestep loop, explicit Commands -> DomainEvents
+  application/    # Session lifecycle, save/load, RU/EN localization, event routing
+  presentation/   # Adapters subscribing to snapshots and DomainEvents
+    canvas/       # Heightfield normal-shaded blitter, cutting board, ribbons, particles
+    portraits/    # Parametric code-synthesized inspector portraits and expressions
+    input/        # Pointer Events + coalesced strokes -> domain Commands
+    ui/           # Preact HUD, memos, citations, ledgers, upgrade cards
+    audio/        # Web Audio playback for synthesized stems and procedural SFX
+tools/
+  audio/          # Code-as-composition music synthesis pipeline
+  qa/             # Headless browser visual & touch verification scripts
+```
+
+### Non-Negotiable Architectural Invariants
+
+1. **Pure, DOM-free `src/domain/`:** `src/domain/` must compile with a dedicated `tsconfig` that excludes `"DOM"` from `lib`. Never reference `window`, `document`, Canvas, Preact, or Web Audio inside `domain/`.
+2. **One-way layer imports:** `domain` imports nothing from `application` or `presentation`; `application` imports nothing from `presentation`. Enforce this mechanically with ESLint rules.
+3. **Single source of truth:** Every schema, default, variety definition, directive parameter, and layout constant lives in one place. For potatoes, the heightfield/layer buffer is the sole source of truth for rendering, coverage %, flesh waste %, and grading.
+4. **Mobile-first touch & layout:** Keep `touch-action: none` and `overscroll-behavior: none` on the interactive canvas and root shell, respect `100dvh` and `env(safe-area-inset-*)`, keep `[hidden] { display: none !important; }` intact, and avoid relying on unstable browser-specific canvas APIs without fallbacks.
+5. **Bilingual parity (`ru` / `en`):** Every localization key, directive, variety name, and citation line must exist naturally in both Russian and English (native idiomatic phrasing, never literal translationese, proper Russian pluralization).
+6. **100% code-synthesized assets:** All visuals, portraits, UI art, SFX, and music must be synthesized in code. Do **not** invoke generative image or audio models or drop in downloaded third-party assets. If something genuinely cannot be achieved in code, stop and ask the maintainer before changing this rule.
+
+## Code Quality & Breaking AI Rubber-Stamping
+
+Quality strictly outweighs speed. Agents tend to lock into mid-file mistakes while streaming code and treat green tests as permission to stop; guard against that actively:
+
+- **Design seams before coding:** Define types, contracts, and file boundaries before writing implementation. Keep files cohesive and focused (treat ~250–300 lines as a smell threshold prompting a split).
+- **Human-maintainable without AI:** Explicit over implicit, one step per line, pure parsers, no hidden side effects, no commented-out code, no redundant boilerplate. Function names start with a verb; widely used names stay short while single-use names explain themselves.
+- **Comments say only what code cannot:** Keep contracts, subtle mechanisms, and outside-world quirks; never narrate obvious lines or duplicate lists that live elsewhere.
+- **Recursive Draft -> Hostile Review -> Rewrite loop:**
+  1. Treat compiling code and passing tests as **Draft Complete, not Done**.
+  2. Re-read every modified file from top to bottom as a hostile reviewer (or run a fresh-context reviewer subagent with zero sunk-cost bias on `git diff main...HEAD`). Hunt for mid-file lock-in, leaked boundaries, clumsy abstractions kept out of inertia, duplicated truth, or flat game/visual/audio feel.
+  3. Rewrite clumsy parts cleanly instead of patching around them, then re-run all checks.
+  4. **No premature lock-in and no fixed iteration counts:** Repeat until an honest critical pass finds nothing genuinely worth redoing—**without** falling into blind-compliance bikeshedding once a module is clean and cohesive.
+- **Never silently drop noticed flaws:** If you spot a bug, edge case, or design smell and intentionally postpone it, record it in the project's backlog/issue tracker (keep personal or session-only scratch notes strictly outside git).
+- **Iterative audio & visual taste:** Never one-shot music or visuals. Render audio and screenshots, inspect/listen critically for concrete flaws, and iterate until they genuinely hold up.
+
+## Git Workflow
+
+- **Branch per increment:** Use short kebab-case Conventional Branch names (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`, `test/`, `ci/`, `wip/`).
+- **Commit style:** English-only, capitalized imperative present-tense subject line (`Add ...`, `Fix ...`, `Implement ...`), no Conventional Commit prefixes (`feat:`, `fix:`) or scope brackets, no trailing period, single cohesive concern per commit (split unrelated changes so commits stay cherry-pickable).
+- **Merging:** Merge finished local branches into `main` with `git merge --no-ff` after all checks and review passes succeed so each feature stays readable as a grouped diff, then delete the merged local branch. Never push to a remote unless explicitly asked.
+
+## Verification
+
+Run every applicable check after the final edit on a branch (never report a check as passing if you edited code after running it):
+
+- **Static gates (once scaffolded):** strict TypeScript check (including DOM-free `domain` check), ESLint boundary/quality checks, and deterministic Vitest unit tests.
+- **Visual & interactive checks (when a browser tool or headless Chromium/Chrome is available):**
+  - Test mobile (`390×844`, touch enabled) and desktop viewports with zero console errors, zero uncaught exceptions, and zero unintended page overflow.
+  - Exercise live RU/EN switching, canvas peeling/carving strokes, flipping, and manual Pot/Chute grading.
+  - Inspect captured screenshots for visual clarity, contrast, and clipping; when running in an agentic environment that supports subagents, prefer delegating screenshot inspection to a separate QA subagent so raw images do not bloat main working context.
+- **Audio checks:** Listen to rendered `.wav`/`.ogg` outputs directly when native audio inspection is available, verifying mix balance, groove, timbre, and seamless loop seams before exporting final tracks.
+
+## Maintaining This File
+
+- Treat `AGENTS.md` as a living document, not a static spec set in stone.
+- Update it in the same branch whenever file layout, build/test commands, architectural boundaries, or invariants change, and delete stale rules immediately.
+- Keep this file portable and share-safe: never put machine-specific absolute paths, private notes, or tool-specific session hacks inside the repository.
