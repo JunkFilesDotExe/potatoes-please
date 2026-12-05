@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { resolveLocale } from './application/session/bootSession';
+import { resolveLocale } from './application/session/gameSession';
 import './presentation/styles/app.css';
 import { App } from './presentation/ui/App';
 
