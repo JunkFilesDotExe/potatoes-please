@@ -1,4 +1,5 @@
 import {
+  computeCoreHeightFloor,
   DEFAULT_TUBER_GRID_SIZE,
   DEFECT_KIND,
   type TuberSideBuffer,
@@ -12,22 +13,34 @@ export interface ToolSpec {
   readonly brushRadiusCells: number;
   readonly baseCutPower: number;
   readonly speedCutMultiplier: number;
+  readonly fleshShaveBase: number;
+  readonly fleshShaveSpeedMultiplier: number;
+  readonly defectScoopBase: number;
+  readonly defectScoopSpeedMultiplier: number;
   readonly maxFleshCutDepthFromSurface: number;
 }
 
 export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
   paring_knife: {
     id: 'paring_knife',
-    brushRadiusCells: 4.5,
+    brushRadiusCells: 6.2,
     baseCutPower: 22,
-    speedCutMultiplier: 26,
+    speedCutMultiplier: 22,
+    fleshShaveBase: 2,
+    fleshShaveSpeedMultiplier: 8,
+    defectScoopBase: 18,
+    defectScoopSpeedMultiplier: 16,
     maxFleshCutDepthFromSurface: 255,
   },
   bourgeois_peeler: {
     id: 'bourgeois_peeler',
-    brushRadiusCells: 7.2,
+    brushRadiusCells: 7.8,
     baseCutPower: 26,
     speedCutMultiplier: 4,
+    fleshShaveBase: 2,
+    fleshShaveSpeedMultiplier: 2,
+    defectScoopBase: 0,
+    defectScoopSpeedMultiplier: 0,
     maxFleshCutDepthFromSurface: 6,
   },
 };
@@ -39,6 +52,7 @@ export interface ToolStroke {
   readonly toX: number;
   readonly toY: number;
   readonly speedNormalized: number;
+  readonly dragId?: number;
 }
 
 export interface StrokeResult {
@@ -47,6 +61,34 @@ export interface StrokeResult {
   readonly skinRemoved: number;
   readonly fleshRemoved: number;
   readonly defectsClearedCells: number;
+}
+
+interface DragTracker {
+  dragId: number;
+  appliedWeight: Uint8Array;
+  peeledOuterInDrag: Uint8Array;
+}
+
+const dragTrackers = new WeakMap<TuberSideBuffer, DragTracker>();
+
+function getDragTracker(side: TuberSideBuffer, dragId: number): DragTracker {
+  const existing = dragTrackers.get(side);
+  const expectedLength = side.size * side.size;
+  if (existing === undefined || existing.appliedWeight.length !== expectedLength) {
+    const created: DragTracker = {
+      dragId,
+      appliedWeight: new Uint8Array(expectedLength),
+      peeledOuterInDrag: new Uint8Array(expectedLength),
+    };
+    dragTrackers.set(side, created);
+    return created;
+  }
+  if (existing.dragId !== dragId) {
+    existing.dragId = dragId;
+    existing.appliedWeight.fill(0);
+    existing.peeledOuterInDrag.fill(0);
+  }
+  return existing;
 }
 
 function clampUnit(value: number): number {
@@ -62,8 +104,10 @@ function clampUnit(value: number): number {
 function carveCell(
   side: TuberSideBuffer,
   idx: number,
-  rawCutBudget: number,
-  maxFleshDepthFromSurface: number,
+  weight: number,
+  speed: number,
+  spec: ToolSpec,
+  tracker: DragTracker | null,
   totals: {
     cellsTouched: number;
     dirtRemoved: number;
@@ -74,18 +118,19 @@ function carveCell(
 ): void {
   const startHeight = side.initialHeight[idx] ?? 0;
   const currentHeight = side.height[idx] ?? 0;
-  if (startHeight === 0 || currentHeight === 0) {
+  if (startHeight === 0 || currentHeight === 0 || weight <= 0) {
     return;
   }
 
-  let budget = rawCutBudget;
-  if (budget <= 0) {
+  let budget = Math.max(1, Math.round((spec.baseCutPower + speed * spec.speedCutMultiplier) * weight));
+  const dirt = side.dirtDepth[idx] ?? 0;
+  const skin = side.skinDepth[idx] ?? 0;
+  const hadOuterLayer = dirt > 0 || skin > 0;
+  if (!hadOuterLayer && tracker !== null && (tracker.peeledOuterInDrag[idx] ?? 0) === 1) {
     return;
   }
-
   let touched = false;
 
-  const dirt = side.dirtDepth[idx] ?? 0;
   if (dirt > 0 && budget > 0) {
     const stripDirt = Math.min(dirt, budget);
     side.dirtDepth[idx] = dirt - stripDirt;
@@ -94,7 +139,6 @@ function carveCell(
     touched = true;
   }
 
-  const skin = side.skinDepth[idx] ?? 0;
   if (skin > 0 && budget > 0) {
     const stripSkin = Math.min(skin, budget);
     side.skinDepth[idx] = skin - stripSkin;
@@ -103,11 +147,39 @@ function carveCell(
     touched = true;
   }
 
-  if ((side.skinDepth[idx] ?? 0) === 0 && budget > 0) {
-    const minAllowedHeight = Math.max(0, startHeight - maxFleshDepthFromSurface);
-    const availableFleshToCut = Math.max(0, currentHeight - minAllowedHeight);
-    const cutFlesh = Math.min(availableFleshToCut, budget);
+  if (hadOuterLayer && (side.skinDepth[idx] ?? 0) === 0 && tracker !== null) {
+    tracker.peeledOuterInDrag[idx] = 1;
+  }
 
+  if ((side.skinDepth[idx] ?? 0) === 0) {
+    const coreFloor = computeCoreHeightFloor(startHeight);
+    const minAllowedHeight = Math.max(coreFloor, startHeight - spec.maxFleshCutDepthFromSurface);
+    const availableFleshToCut = Math.max(0, currentHeight - minAllowedHeight);
+
+    let fleshBudget = 0;
+    if (hadOuterLayer) {
+      // Stop cleanly at the skin/flesh boundary so peeling skin never punches craters;
+      // only reckless high-speed knife strokes nick 1-2 units past fresh skin.
+      if (spec.id === 'paring_knife' && speed >= 0.75 && budget > 0) {
+        fleshBudget = Math.min(2, Math.round(budget * 0.12));
+      }
+    } else {
+      const defectDepth = side.defectDepth[idx] ?? 0;
+      const defectKind = side.defectKind[idx] ?? DEFECT_KIND.None;
+      if (defectKind !== DEFECT_KIND.None && defectDepth > 0 && spec.defectScoopBase > 0) {
+        fleshBudget = Math.max(
+          1,
+          Math.round((spec.defectScoopBase + speed * spec.defectScoopSpeedMultiplier) * weight),
+        );
+      } else {
+        fleshBudget = Math.max(
+          1,
+          Math.round((spec.fleshShaveBase + speed * spec.fleshShaveSpeedMultiplier) * weight),
+        );
+      }
+    }
+
+    const cutFlesh = Math.min(availableFleshToCut, fleshBudget);
     if (cutFlesh > 0) {
       side.height[idx] = currentHeight - cutFlesh;
       totals.fleshRemoved += cutFlesh;
@@ -151,13 +223,10 @@ export function applyToolStroke(tuber: TuberState, stroke: ToolStroke): StrokeRe
   const radius = Math.max(1.5, spec.brushRadiusCells * gridScale);
   const stepSpacing = Math.max(0.75, radius * 0.45);
   const stepCount = Math.max(1, Math.ceil(segmentLength / stepSpacing));
-
   const speed = clampUnit(stroke.speedNormalized);
-  const cutPower = spec.baseCutPower + speed * spec.speedCutMultiplier;
-
   const rCeil = Math.ceil(radius);
 
-  const cellMaxCut = new Uint8Array(size * size);
+  const cellMaxWeight = new Uint8Array(size * size);
 
   for (let step = 0; step <= stepCount; step += 1) {
     const t = stepCount === 0 ? 0 : step / stepCount;
@@ -175,15 +244,16 @@ export function applyToolStroke(tuber: TuberState, stroke: ToolStroke): StrokeRe
           continue;
         }
         const falloff = 1 - Math.sqrt(distSq) / radius;
-        const cutAmount = Math.max(1, Math.round(cutPower * (0.4 + 0.6 * falloff)));
+        const weightByte = Math.max(1, Math.min(255, Math.round((0.45 + 0.55 * falloff) * 255)));
         const idx = py * size + px;
-        if (cutAmount > (cellMaxCut[idx] ?? 0)) {
-          cellMaxCut[idx] = Math.min(255, cutAmount);
+        if (weightByte > (cellMaxWeight[idx] ?? 0)) {
+          cellMaxWeight[idx] = weightByte;
         }
       }
     }
   }
 
+  const tracker = stroke.dragId !== undefined ? getDragTracker(side, stroke.dragId) : null;
   const totals = {
     cellsTouched: 0,
     dirtRemoved: 0,
@@ -192,11 +262,23 @@ export function applyToolStroke(tuber: TuberState, stroke: ToolStroke): StrokeRe
     defectsClearedCells: 0,
   };
 
-  for (let idx = 0; idx < cellMaxCut.length; idx += 1) {
-    const cutBudget = cellMaxCut[idx] ?? 0;
-    if (cutBudget > 0) {
-      carveCell(side, idx, cutBudget, spec.maxFleshCutDepthFromSurface, totals);
+  for (let idx = 0; idx < cellMaxWeight.length; idx += 1) {
+    const weightByte = cellMaxWeight[idx] ?? 0;
+    if (weightByte === 0) {
+      continue;
     }
+
+    let deltaByte = weightByte;
+    if (tracker !== null) {
+      const prevByte = tracker.appliedWeight[idx] ?? 0;
+      if (weightByte <= prevByte) {
+        continue;
+      }
+      deltaByte = weightByte - prevByte;
+      tracker.appliedWeight[idx] = weightByte;
+    }
+
+    carveCell(side, idx, deltaByte / 255, speed, spec, tracker, totals);
   }
 
   return totals;

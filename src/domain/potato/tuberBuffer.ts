@@ -1,6 +1,19 @@
 import type { VarietyId } from './variety';
 
 export const DEFAULT_TUBER_GRID_SIZE = 128;
+export const MIN_CORE_HEIGHT = 12;
+export const CORE_HEIGHT_RATIO = 0.35;
+
+/**
+ * Computes the minimum remaining core height inside the tuber silhouette so heavy carving
+ * flattens the tuber instead of severing it into floating islands.
+ */
+export function computeCoreHeightFloor(startHeight: number): number {
+  if (startHeight <= 0) {
+    return 0;
+  }
+  return Math.min(startHeight, Math.max(MIN_CORE_HEIGHT, Math.round(startHeight * CORE_HEIGHT_RATIO)));
+}
 
 export const DEFECT_KIND = {
   None: 0,
