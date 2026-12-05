@@ -8,7 +8,7 @@ interface RGB {
 }
 
 const FLESH_COLORS: Readonly<Record<VarietyId, RGB>> = {
-  young_yellow: { r: 244, g: 226, b: 148 },
+  young_yellow: { r: 248, g: 235, b: 170 },
   russet: { r: 238, g: 222, b: 162 },
   red_import: { r: 245, g: 232, b: 184 },
   sprouted: { r: 232, g: 214, b: 152 },
@@ -16,7 +16,7 @@ const FLESH_COLORS: Readonly<Record<VarietyId, RGB>> = {
 };
 
 const OUTER_SKIN_COLORS: Readonly<Record<VarietyId, RGB>> = {
-  young_yellow: { r: 212, g: 174, b: 102 },
+  young_yellow: { r: 190, g: 144, b: 76 },
   russet: { r: 166, g: 121, b: 72 },
   red_import: { r: 156, g: 64, b: 56 },
   sprouted: { r: 152, g: 115, b: 72 },
