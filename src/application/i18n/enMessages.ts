@@ -1,6 +1,7 @@
 import type { InspectorKind } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import {
+  formatBruiseCount,
   formatCitationCount,
   formatCredits,
   formatEyeCount,
@@ -41,7 +42,7 @@ function formatMetricEn(detail: CitationDetail): string {
     return `${formatEyeCount('en', detail.actual)} (max ${String(detail.limit)})`;
   }
   if (detail.code === 'missed_bruise') {
-    return `${String(detail.actual)} cells (max ${String(detail.limit)})`;
+    return `${formatBruiseCount('en', detail.actual)} (max ${String(detail.limit)})`;
   }
   if (detail.code === 'solanine_contraband') {
     return 'Contraband in pot';
@@ -66,6 +67,7 @@ export const EN_MESSAGES: LocalizedText = {
   closeLabel: 'Close',
   skinLabel: 'Skin',
   wasteLabel: 'Waste',
+  spotsLabel: 'Spots',
   boardHint: 'Peel both sides, then send to Pot or Reject',
   flipButton: 'Flip',
   potButton: 'To Pot',
@@ -80,7 +82,8 @@ export const EN_MESSAGES: LocalizedText = {
   rulebookLimitsHeading: 'Active Ministry Tolerances',
   ruleSkinLimit: (maxPct: number) => `Remaining skin cap: ${String(maxPct)}%`,
   ruleDirtLimit: (maxPct: number) => `Remaining dirt cap: ${String(maxPct)}%`,
-  ruleEyeLimit: (maxCells: number) => `Exposed eye cells cap: ${String(maxCells)}`,
+  ruleEyeLimit: (maxSpots: number) => `Exposed eyes cap: ${formatEyeCount('en', maxSpots)}`,
+  ruleBruiseLimit: (maxSpots: number) => `Exposed bruises cap: ${formatBruiseCount('en', maxSpots)}`,
   ruleSolanineActive: 'Green Solanine: REJECT to chute (do not pot)',
   ruleSolanineInactive: 'Green Solanine: Not in today’s crates',
   ruleWasteLimit: (maxPct: number | null) =>

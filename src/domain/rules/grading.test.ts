@@ -46,6 +46,9 @@ function buildControlledSide(
     arrays.defectDepth[cursor] = 20;
     cursor += 1;
   }
+  if (cursor > 0) {
+    cursor = Math.max(cursor, size * 2);
+  }
   for (let i = 0; i < (options.exposedBruises ?? 0); i += 1) {
     arrays.defectKind[cursor] = DEFECT_KIND.Bruise;
     arrays.defectDepth[cursor] = 15;
@@ -120,13 +123,19 @@ describe('directives and grading', () => {
     expect(second.inspectorMood).toBe('approving');
   });
 
-  it('cites unpeeled skin, remaining dirt, and missed eyes when approved to pot', () => {
+  it('cites unpeeled skin, remaining dirt, and missed eye spots when approved to pot', () => {
     const day1 = getDayDirective(1);
-    const sloppyTuber = buildControlledTuber('russet', {
-      remainingDirtCells: 4,
-      remainingSkinCells: 40,
-      exposedEyes: 5,
-    });
+    const sloppyTuber = buildControlledTuber(
+      'russet',
+      {
+        remainingDirtCells: 4,
+        remainingSkinCells: 40,
+        exposedEyes: 6,
+      },
+      {
+        exposedEyes: 6,
+      },
+    );
 
     const judgment = evaluateTuberJudgment(sloppyTuber, 'pot', day1, 0, 0);
     expect(judgment.passed).toBe(false);
@@ -136,6 +145,43 @@ describe('directives and grading', () => {
       'dirty_tuber',
       'unpeeled_skin',
       'missed_eyes',
+    ]);
+  });
+
+  it('ignores sub-5-cell stray rim crumbs while citing real connected defect spots', () => {
+    const day3 = getDayDirective(3);
+    const crumbTuber = buildControlledTuber('russet', {
+      exposedEyes: 4,
+      exposedBruises: 4,
+    });
+
+    const crumbJudgment = evaluateTuberJudgment(crumbTuber, 'pot', day3, 0, 0);
+    expect(crumbJudgment.summary.exposedEyeSpots).toBe(0);
+    expect(crumbJudgment.summary.exposedBruiseSpots).toBe(0);
+    expect(crumbJudgment.passed).toBe(true);
+
+    const spotTuber = buildControlledTuber(
+      'russet',
+      { exposedEyes: 6, exposedBruises: 6 },
+      { exposedEyes: 5 },
+    );
+    const spotJudgment = evaluateTuberJudgment(spotTuber, 'pot', day3, 0, 0);
+    expect(spotJudgment.passed).toBe(false);
+    expect(spotJudgment.summary.exposedEyeSpots).toBe(2);
+    expect(spotJudgment.summary.exposedBruiseSpots).toBe(1);
+    expect(spotJudgment.citations).toEqual([
+      {
+        code: 'missed_eyes',
+        actual: 2,
+        limit: 0,
+        penalty: day3.penaltyPerCitation,
+      },
+      {
+        code: 'missed_bruise',
+        actual: 1,
+        limit: 0,
+        penalty: day3.penaltyPerCitation,
+      },
     ]);
   });
 

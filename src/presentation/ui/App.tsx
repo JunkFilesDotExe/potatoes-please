@@ -165,6 +165,9 @@ export function App({ initialLocale }: AppProps) {
             <span data-testid="waste-readout">
               {text.wasteLabel}: {wastePct}%
             </span>
+            <span data-testid="spots-readout">
+              {text.spotsLabel}: {tuberSummary.exposedDefectSpots}
+            </span>
             {passBadge !== null ? (
               <span class="status-chip status-pass" data-testid="judgment-status">
                 {passBadge}

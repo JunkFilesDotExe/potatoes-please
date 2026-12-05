@@ -76,20 +76,20 @@ function evaluatePotDecision(
     });
   }
 
-  if (summary.exposedEyeCells > directive.maxExposedEyeCells) {
+  if (summary.exposedEyeSpots > directive.maxExposedEyeSpots) {
     citations.push({
       code: 'missed_eyes',
-      actual: summary.exposedEyeCells,
-      limit: directive.maxExposedEyeCells,
+      actual: summary.exposedEyeSpots,
+      limit: directive.maxExposedEyeSpots,
       penalty: directive.penaltyPerCitation,
     });
   }
 
-  if (summary.exposedBruiseCells > directive.maxExposedBruiseCells) {
+  if (summary.exposedBruiseSpots > directive.maxExposedBruiseSpots) {
     citations.push({
       code: 'missed_bruise',
-      actual: summary.exposedBruiseCells,
-      limit: directive.maxExposedBruiseCells,
+      actual: summary.exposedBruiseSpots,
+      limit: directive.maxExposedBruiseSpots,
       penalty: directive.penaltyPerCitation,
     });
   }

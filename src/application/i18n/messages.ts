@@ -26,6 +26,7 @@ export interface LocalizedText {
   readonly closeLabel: string;
   readonly skinLabel: string;
   readonly wasteLabel: string;
+  readonly spotsLabel: string;
   readonly boardHint: string;
   readonly flipButton: string;
   readonly potButton: string;
@@ -40,7 +41,8 @@ export interface LocalizedText {
   readonly rulebookLimitsHeading: string;
   readonly ruleSkinLimit: (maxPct: number) => string;
   readonly ruleDirtLimit: (maxPct: number) => string;
-  readonly ruleEyeLimit: (maxCells: number) => string;
+  readonly ruleEyeLimit: (maxSpots: number) => string;
+  readonly ruleBruiseLimit: (maxSpots: number) => string;
   readonly ruleSolanineActive: string;
   readonly ruleSolanineInactive: string;
   readonly ruleWasteLimit: (maxPct: number | null) => string;

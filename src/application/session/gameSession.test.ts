@@ -74,6 +74,22 @@ describe('createGameSession', () => {
         }
       }
     }
+
+    expect(
+      MESSAGES.ru.formatCitationMetric({ code: 'missed_eyes', actual: 1, limit: 0, penalty: 6 }),
+    ).toBe('1 глазок (допуск 0)');
+    expect(
+      MESSAGES.ru.formatCitationMetric({ code: 'missed_eyes', actual: 2, limit: 1, penalty: 4 }),
+    ).toBe('2 глазка (допуск 1)');
+    expect(
+      MESSAGES.ru.formatCitationMetric({ code: 'missed_bruise', actual: 1, limit: 0, penalty: 8 }),
+    ).toBe('1 пятно (допуск 0)');
+    expect(
+      MESSAGES.ru.formatCitationMetric({ code: 'missed_bruise', actual: 2, limit: 1, penalty: 6 }),
+    ).toBe('2 пятна (допуск 1)');
+    expect(
+      MESSAGES.en.formatCitationMetric({ code: 'missed_bruise', actual: 2, limit: 1, penalty: 6 }),
+    ).toBe('2 bruises (max 1)');
   });
 
   it('advances smoothly through Day 1 -> Day 2 -> Day 3 and restarts cleanly', () => {

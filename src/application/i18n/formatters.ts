@@ -70,6 +70,20 @@ export function formatEyeCount(locale: Locale, count: number): string {
 }
 
 /**
+ * Formats bruise spot counts with native English or Russian plural agreement.
+ */
+export function formatBruiseCount(locale: Locale, count: number): string {
+  if (locale === 'ru') {
+    return formatRuWord(count, {
+      one: 'пятно',
+      few: 'пятна',
+      many: 'пятен',
+    });
+  }
+  return formatEnWord(count, 'bruise', 'bruises');
+}
+
+/**
  * Formats pay/fine amounts in canteen credits.
  */
 export function formatCredits(locale: Locale, amount: number): string {
