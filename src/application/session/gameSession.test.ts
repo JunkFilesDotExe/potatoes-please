@@ -1,5 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import { MESSAGES } from '../i18n/messages';
+import type { CitationCode } from '../../domain/rules/grading';
 import { createGameSession, resolveLocale } from './gameSession';
+
+function clearCurrentTuber(session: ReturnType<typeof createGameSession>): void {
+  const { front, back } = session.getSnapshot().shift.currentTuber.sides;
+  front.dirtDepth.fill(0);
+  front.skinDepth.fill(0);
+  front.defectKind.fill(0);
+  front.defectDepth.fill(0);
+  back.dirtDepth.fill(0);
+  back.skinDepth.fill(0);
+  back.defectKind.fill(0);
+  back.defectDepth.fill(0);
+}
+
+function completeCurrentDay(session: ReturnType<typeof createGameSession>): void {
+  while (session.getSnapshot().shift.phase === 'active') {
+    const snap = session.getSnapshot();
+    const isContraband =
+      snap.shift.directive.enforceSolanineBan &&
+      snap.shift.currentTuber.variety === 'green_contraband';
+    if (isContraband) {
+      session.judgeTuber('chute');
+    } else {
+      clearCurrentTuber(session);
+      session.judgeTuber('pot');
+    }
+  }
+}
 
 describe('createGameSession', () => {
   it('toggles cleanly between EN and RU with proper pluralization', () => {
@@ -9,6 +38,7 @@ describe('createGameSession', () => {
     expect(initial.locale).toBe('en');
     expect(initial.text.appTitle).toBe('Potatoes, Please');
     expect(initial.text.formatTubers(6)).toBe('6 tubers');
+    expect(initial.text.formatCitations(1)).toBe('1 citation');
 
     const russian = session.toggleLocale();
     expect(russian.locale).toBe('ru');
@@ -16,9 +46,63 @@ describe('createGameSession', () => {
     expect(russian.text.formatTubers(1)).toBe('1 картофелина');
     expect(russian.text.formatTubers(2)).toBe('2 картофелины');
     expect(russian.text.formatTubers(6)).toBe('6 картофелин');
+    expect(russian.text.formatCitations(1)).toBe('1 замечание');
+    expect(russian.text.formatCitations(2)).toBe('2 замечания');
+    expect(russian.text.formatCitations(5)).toBe('5 замечаний');
+    expect(russian.text.formatCredits(1)).toBe('1 кредит');
+    expect(russian.text.formatCredits(3)).toBe('3 кредита');
+    expect(russian.text.formatCredits(10)).toBe('10 кредитов');
   });
 
-  it('applies strokes, flips tuber, and handles manual judgment events', () => {
+  it('provides native RU and EN citation copy for both inspectors and all violation codes', () => {
+    const codes: readonly CitationCode[] = [
+      'dirty_tuber',
+      'unpeeled_skin',
+      'missed_eyes',
+      'missed_bruise',
+      'solanine_contraband',
+      'excessive_flesh_waste',
+      'false_reject',
+    ];
+
+    for (const locale of ['en', 'ru'] as const) {
+      const text = MESSAGES[locale];
+      for (const inspector of ['babushka', 'ministry'] as const) {
+        expect(text.citationHeader(inspector).length).toBeGreaterThan(0);
+        for (const code of codes) {
+          expect(text.citationFlavor(inspector, code).length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('advances smoothly through Day 1 -> Day 2 -> Day 3 and restarts cleanly', () => {
+    const session = createGameSession('en', 12);
+    expect(session.getSnapshot().shift.dayNumber).toBe(1);
+    expect(session.selectTool('bourgeois_peeler').events).toEqual([]);
+
+    completeCurrentDay(session);
+    expect(session.getSnapshot().shift.phase).toBe('day_complete');
+
+    const day2 = session.startNextDay();
+    expect(day2.snapshot.shift.dayNumber).toBe(2);
+    expect(day2.snapshot.shift.directive.inspector).toBe('ministry');
+    expect(session.selectTool('bourgeois_peeler').snapshot.shift.activeTool).toBe(
+      'bourgeois_peeler',
+    );
+
+    completeCurrentDay(session);
+    const day3 = session.startNextDay();
+    expect(day3.snapshot.shift.dayNumber).toBe(3);
+    expect(day3.snapshot.shift.directive.maxFleshWasteRatio).not.toBeNull();
+
+    const restarted = session.restartShiftOne();
+    expect(restarted.snapshot.shift.dayNumber).toBe(1);
+    expect(restarted.snapshot.shift.activeTool).toBe('paring_knife');
+    expect(restarted.snapshot.shift.quotaCompleted).toBe(0);
+  });
+
+  it('applies strokes, flips tuber, and issues citations on false reject', () => {
     const session = createGameSession('en', 42);
     const strokeOutcome = session.applyStroke(0.3, 0.5, 0.7, 0.5, 0.4);
     expect(strokeOutcome.events[0]?.type).toBe('StrokeApplied');
@@ -30,29 +114,6 @@ describe('createGameSession', () => {
     const rejectOutcome = session.judgeTuber('chute');
     expect(rejectOutcome.events.some((e) => e.type === 'CitationIssued')).toBe(true);
     expect(rejectOutcome.snapshot.shift.citationsIssued).toBe(1);
-  });
-
-  it('gates tool selection by day and advances days cleanly', () => {
-    const session = createGameSession('en', 12);
-    expect(session.selectTool('bourgeois_peeler').events).toEqual([]);
-
-    while (session.getSnapshot().shift.phase === 'active') {
-      const { front, back } = session.getSnapshot().shift.currentTuber.sides;
-      front.dirtDepth.fill(0);
-      front.skinDepth.fill(0);
-      front.defectKind.fill(0);
-      front.defectDepth.fill(0);
-      back.dirtDepth.fill(0);
-      back.skinDepth.fill(0);
-      back.defectKind.fill(0);
-      back.defectDepth.fill(0);
-      session.judgeTuber('pot');
-    }
-
-    const day2 = session.startNextDay();
-    expect(day2.snapshot.shift.dayNumber).toBe(2);
-    const unlockOutcome = session.selectTool('bourgeois_peeler');
-    expect(unlockOutcome.snapshot.shift.activeTool).toBe('bourgeois_peeler');
   });
 
   it('resolves language tags safely', () => {

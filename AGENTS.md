@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-This repository is currently at **Milestone 1 Slice 4 (`feat/cutting-board-canvas`)**: normal-shaded heightfield `ImageData` rendering, peeling ribbons/chips, code-drawn tool cursor, flip animation, coalesced pointer input, and live `shiftEngine` board controls are wired end-to-end.
+This repository is currently at **Milestone 1 Slice 5 (`feat/ministry-ui-and-portraits`)**: parametric code-drawn Babushka and Ministry Inspector portraits with live mood expressions, collapsible Morning Directive rulebook drawer, printed RU/EN citation slips, and Day 1–3 shift summary loop are implemented.
 
 ## Architecture & Hard Boundaries
 
@@ -22,13 +22,13 @@ src/
     economy/      # (Planned) Shift ledger, upgrade/blueprint catalog
     factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
   application/    # Session lifecycle, RU/EN localization, event routing
-    i18n/         # Bilingual RU/EN strings and Intl.PluralRules formatting
+    i18n/         # Bilingual RU/EN strings, citation flavor copy, and Intl.PluralRules formatters
     session/      # Pure GameSession orchestrating ShiftState and localization (no DOM/Preact)
   presentation/   # Adapters subscribing to snapshots and DomainEvents
     canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
     input/        # Touch-safe Pointer Events + coalesced stroke adapter
-    portraits/    # (Planned) Parametric code-synthesized inspector portraits and expressions
-    ui/           # Preact mobile-first HUD, directive memo, and manual Pot/Chute controls
+    portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
+    ui/           # Preact HUD, DirectiveMemoDrawer, CitationSlip, DaySummaryModal, board controls
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # (Planned) Web Audio playback for synthesized stems and procedural SFX
 tools/

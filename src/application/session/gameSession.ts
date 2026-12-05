@@ -38,6 +38,7 @@ export interface GameSession {
   selectTool: (tool: ToolId) => SessionActionResult;
   judgeTuber: (decision: JudgmentDecision) => SessionActionResult;
   startNextDay: () => SessionActionResult;
+  restartShiftOne: () => SessionActionResult;
 }
 
 /**
@@ -92,6 +93,11 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     },
     startNextDay: () => {
       const outcome = startDay(shift.dayNumber + 1, seed);
+      shift = outcome.state;
+      return { snapshot: getSnapshot(), events: outcome.events };
+    },
+    restartShiftOne: () => {
+      const outcome = startDay(1, seed);
       shift = outcome.state;
       return { snapshot: getSnapshot(), events: outcome.events };
     },

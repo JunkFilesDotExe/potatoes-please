@@ -3,6 +3,10 @@ import type { Locale } from '../../application/i18n/messages';
 import { createGameSession, type GameSnapshot } from '../../application/session/gameSession';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { CuttingBoardCanvas } from '../canvas/CuttingBoardCanvas';
+import { InspectorPortrait } from '../portraits/InspectorPortrait';
+import { CitationSlip } from './CitationSlip';
+import { DaySummaryModal } from './DaySummaryModal';
+import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -12,6 +16,8 @@ export function App({ initialLocale }: AppProps) {
   const [session] = useState(() => createGameSession(initialLocale));
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() => session.getSnapshot());
   const [tuberRevision, setTuberRevision] = useState(0);
+  const [memoOpen, setMemoOpen] = useState(false);
+  const [citationDismissed, setCitationDismissed] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = snapshot.locale;
@@ -30,18 +36,10 @@ export function App({ initialLocale }: AppProps) {
     setSnapshot(outcome.snapshot);
   };
 
-  const lastCitation = shift.lastJudgment?.citations[0];
-  let statusBanner: string | null = null;
-  let statusTone: 'pass' | 'fail' = 'pass';
-  if (shift.lastJudgment !== null) {
-    if (shift.lastJudgment.passed) {
-      statusBanner = text.passBanner(shift.lastJudgment.payDelta);
-      statusTone = 'pass';
-    } else if (lastCitation !== undefined) {
-      statusBanner = text.citationLabels[lastCitation.code];
-      statusTone = 'fail';
-    }
-  }
+  const passBadge =
+    shift.lastJudgment !== null && shift.lastJudgment.passed
+      ? text.passBanner(shift.lastJudgment.payDelta)
+      : null;
 
   return (
     <main class="desk-shell">
@@ -71,32 +69,51 @@ export function App({ initialLocale }: AppProps) {
         </div>
       </header>
 
-      <section class="directive-memo" aria-label={text.memoHeading}>
-        <div class="memo-top">
-          <span class="memo-stamp">
-            {text.memoHeading} · {text.inspectorNames[shift.directive.inspector]}
-          </span>
-          <span class="memo-quota">
-            {text.varietyNames[shift.currentTuber.variety]}
-          </span>
-        </div>
-        <p class="memo-rule">{text.directiveDescriptions[shift.directive.code]}</p>
-        <div class="memo-telemetry">
-          <span data-testid="skin-readout">
-            {text.skinLabel}: {skinPct}%
-          </span>
-          <span data-testid="waste-readout">
-            {text.wasteLabel}: {wastePct}%
-          </span>
-          {statusBanner !== null ? (
-            <span
-              class={`status-chip status-${statusTone}`}
-              data-testid="judgment-status"
-            >
-              {statusBanner}
+      <section class="inspector-strip" aria-label={text.memoHeading}>
+        <InspectorPortrait
+          inspector={shift.directive.inspector}
+          mood={shift.inspectorMood}
+          size={52}
+        />
+
+        <div class="inspector-strip-body">
+          <div class="strip-top-row">
+            <span class="strip-inspector-name">
+              {text.inspectorNames[shift.directive.inspector]}
             </span>
-          ) : null}
+            <span class="strip-variety">{text.varietyNames[shift.currentTuber.variety]}</span>
+          </div>
+
+          <p class="strip-quip">
+            {text.inspectorQuips[shift.directive.inspector][shift.inspectorMood]}
+          </p>
+
+          <div class="memo-telemetry">
+            <span data-testid="skin-readout">
+              {text.skinLabel}: {skinPct}%
+            </span>
+            <span data-testid="waste-readout">
+              {text.wasteLabel}: {wastePct}%
+            </span>
+            {passBadge !== null ? (
+              <span class="status-chip status-pass" data-testid="judgment-status">
+                {passBadge}
+              </span>
+            ) : null}
+          </div>
         </div>
+
+        <button
+          type="button"
+          class={`memo-toggle-btn${memoOpen ? ' is-open' : ''}`}
+          data-testid="memo-toggle"
+          aria-expanded={memoOpen}
+          onClick={() => {
+            setMemoOpen((prev) => !prev);
+          }}
+        >
+          {text.memoButton}
+        </button>
       </section>
 
       <div class="board-wrapper">
@@ -106,7 +123,7 @@ export function App({ initialLocale }: AppProps) {
           activeTool={shift.activeTool}
           sideLabel={text.sideNames[shift.currentTuber.activeSide]}
           hintText={text.boardHint}
-          disabled={shift.phase !== 'active'}
+          disabled={shift.phase !== 'active' || memoOpen}
           onStrokeSegment={(sample) => {
             const outcome = session.applyStroke(
               sample.fromX,
@@ -122,28 +139,43 @@ export function App({ initialLocale }: AppProps) {
           }}
         />
 
-        {shift.phase === 'day_complete' ? (
-          <div class="day-complete-overlay" data-testid="day-complete-card">
-            <h2 class="day-complete-title">{text.dayCompleteHeading}</h2>
-            <p class="day-complete-stats">
-              {text.quotaLabel}: {shift.quotaCompleted}/{shift.directive.quotaTarget} ·{' '}
-              {text.citationsLabel}: {shift.citationsIssued} · {text.netPayLabel}:{' '}
-              {shift.earningsTotal - shift.penaltiesTotal}
-            </p>
-            <button
-              type="button"
-              class="action-btn action-pot"
-              data-testid="next-day-btn"
-              onClick={() => {
-                const outcome = session.startNextDay();
-                setSnapshot(outcome.snapshot);
-                setTuberRevision((prev) => prev + 1);
-              }}
-            >
-              {text.startNextDay(shift.dayNumber + 1)}
-            </button>
-          </div>
-        ) : null}
+        <CitationSlip
+          judgment={shift.lastJudgment}
+          inspector={shift.directive.inspector}
+          dismissed={citationDismissed}
+          text={text}
+          onDismiss={() => {
+            setCitationDismissed(true);
+          }}
+        />
+
+        <DirectiveMemoDrawer
+          open={memoOpen}
+          directive={shift.directive}
+          text={text}
+          onClose={() => {
+            setMemoOpen(false);
+          }}
+        />
+
+        <DaySummaryModal
+          shift={shift}
+          text={text}
+          onNextDay={() => {
+            const outcome = session.startNextDay();
+            setSnapshot(outcome.snapshot);
+            setTuberRevision((prev) => prev + 1);
+            setCitationDismissed(false);
+            setMemoOpen(false);
+          }}
+          onRestart={() => {
+            const outcome = session.restartShiftOne();
+            setSnapshot(outcome.snapshot);
+            setTuberRevision((prev) => prev + 1);
+            setCitationDismissed(false);
+            setMemoOpen(false);
+          }}
+        />
       </div>
 
       <footer class="desk-actions">
@@ -181,6 +213,7 @@ export function App({ initialLocale }: AppProps) {
             const outcome = session.judgeTuber('chute');
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);
+            setCitationDismissed(false);
           }}
         >
           {text.chuteButton}
@@ -195,6 +228,7 @@ export function App({ initialLocale }: AppProps) {
             const outcome = session.judgeTuber('pot');
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);
+            setCitationDismissed(false);
           }}
         >
           {text.potButton}
