@@ -69,6 +69,12 @@ function evaluateRadialNormalized(
   return Math.sqrt(ux * ux + uy * uy);
 }
 
+interface PlacedDefect {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
 function stampDefectCluster(
   arrays: ReturnType<typeof allocateSideArrays>,
   size: number,
@@ -76,8 +82,10 @@ function stampDefectCluster(
   kind: DefectKind,
   radiusCells: number,
   peakDepth: number,
+  placedCenters: PlacedDefect[],
 ): void {
-  const maxAttempts = 24;
+  const maxAttempts = 36;
+  const minGap = Math.max(3, 4 * (size / DEFAULT_TUBER_GRID_SIZE));
   let centerX = 0;
   let centerY = 0;
   let found = false;
@@ -88,7 +96,14 @@ function stampDefectCluster(
     const idx = candidateY * size + candidateX;
     const cellHeight = arrays.initialHeight[idx] ?? 0;
     const carvableDepth = cellHeight - computeCoreHeightFloor(cellHeight);
+    const overlapsExisting = placedCenters.some((prev) => {
+      const dx = candidateX - prev.x;
+      const dy = candidateY - prev.y;
+      const minDistance = radiusCells + prev.radius + minGap;
+      return dx * dx + dy * dy < minDistance * minDistance;
+    });
     if (
+      !overlapsExisting &&
       carvableDepth >= peakDepth + 8 &&
       (arrays.defectKind[idx] ?? DEFECT_KIND.None) === DEFECT_KIND.None
     ) {
@@ -102,6 +117,7 @@ function stampDefectCluster(
   if (!found) {
     return;
   }
+  placedCenters.push({ x: centerX, y: centerY, radius: radiusCells });
 
   const rCeil = Math.ceil(radiusCells);
   for (let dy = -rCeil; dy <= rCeil; dy += 1) {
@@ -198,6 +214,7 @@ function buildSideBuffer(
   }
 
   const gridScale = size / DEFAULT_TUBER_GRID_SIZE;
+  const placedDefects: PlacedDefect[] = [];
 
   const eyeCount = nextSeededInt(rng, spec.eyeCountRange[0], spec.eyeCountRange[1] + 1);
   for (let i = 0; i < eyeCount; i += 1) {
@@ -208,6 +225,7 @@ function buildSideBuffer(
       DEFECT_KIND.Eye,
       Math.max(2, (4.2 + rng() * 1.8) * gridScale),
       32 + rng() * 20,
+      placedDefects,
     );
   }
 
@@ -220,6 +238,7 @@ function buildSideBuffer(
       DEFECT_KIND.Bruise,
       Math.max(2.5, (6.5 + rng() * 3.5) * gridScale),
       20 + rng() * 14,
+      placedDefects,
     );
   }
 
@@ -231,6 +250,7 @@ function buildSideBuffer(
       DEFECT_KIND.SolanineGreen,
       Math.max(3, (9 + rng() * 5) * gridScale),
       12 + rng() * 8,
+      placedDefects,
     );
   }
 
