@@ -44,7 +44,7 @@ export function mapDomainEventsToAudioCues(
         const { result, tool } = event;
         if (result.defectsClearedCells > 0) {
           cues.push({ kind: 'sfx', sfx: 'eye_pop', gain: 0.85 });
-        } else if (tool === 'paring_knife' && result.fleshRemoved > 18) {
+        } else if (tool === 'paring_knife' && result.fleshRemoved > 90) {
           cues.push({ kind: 'sfx', sfx: 'knife_gouge', gain: 0.72 });
         } else if (result.dirtRemoved > 0 || result.skinRemoved > 0 || result.fleshRemoved > 0) {
           cues.push({ kind: 'sfx', sfx: 'peel_scrape', gain: 0.52 });
