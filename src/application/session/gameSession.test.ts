@@ -114,6 +114,10 @@ describe('createGameSession', () => {
     const rejectOutcome = session.judgeTuber('chute');
     expect(rejectOutcome.events.some((e) => e.type === 'CitationIssued')).toBe(true);
     expect(rejectOutcome.snapshot.shift.citationsIssued).toBe(1);
+
+    expect(session.getSnapshot().muted).toBe(false);
+    expect(session.toggleMute().muted).toBe(true);
+    expect(session.toggleMute().muted).toBe(false);
   });
 
   it('resolves language tags safely', () => {

@@ -14,6 +14,10 @@ export interface LocalizedText {
   readonly terminalSubtitle: string;
   readonly switchLanguageAria: string;
   readonly toggleButtonText: string;
+  readonly muteAriaOn: string;
+  readonly muteAriaOff: string;
+  readonly soundOnLabel: string;
+  readonly soundOffLabel: string;
   readonly dayLabel: string;
   readonly quotaLabel: string;
   readonly memoHeading: string;
