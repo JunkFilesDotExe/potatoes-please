@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-This repository is currently at **Milestone 1 scaffolded (`feat/project-scaffold`)**: strict TypeScript, Vite, Vitest, Preact, ESLint boundary rules, and the bilingual RU/EN boot shell are wired and verified.
+This repository is currently at **Milestone 1 Slice 2 (`feat/potato-heightfield`)**: the unified two-sided potato heightfield/multi-layer model and Knife vs. Bourgeois Peeler stroke physics are implemented in pure DOM-free `src/domain/`, alongside the strict TypeScript/ESLint/Vite/Vitest/Preact boot shell.
 
 ## Architecture & Hard Boundaries
 
@@ -15,15 +15,15 @@ Stack: **Strict TypeScript + Vite + Vitest + Preact + Canvas 2D + ESLint**, ship
 ```text
 src/
   domain/         # Pure deterministic game simulation (ZERO DOM, Canvas, Preact, or Audio)
-    potato/       # Potato variety specs (planned: heightfield & multi-layer material buffer)
+    potato/       # Variety specs, two-sided heightfield/multi-layer buffers, seeded generator, metrics
+    tools/        # Paring knife vs. Bourgeois Y-peeler stroke carving and flesh-waste model
     engine/       # Seeded PRNG & shift preview (planned: fixed-timestep loop, Commands -> Events)
-    tools/        # (Planned) Paring knife vs. Y-peeler cut depth and flesh-waste model
     rules/        # (Planned) Daily directives, grading engine, citations
     economy/      # (Planned) Shift ledger, upgrade/blueprint catalog
     factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
   application/    # Session lifecycle, RU/EN localization, event routing
     i18n/         # Bilingual RU/EN strings and Intl.PluralRules formatting
-    session/      # Pure boot session state (no DOM imports)
+    session/      # Pure boot session state (no DOM or Preact imports)
   presentation/   # Adapters subscribing to snapshots and DomainEvents
     canvas/       # Tactile cutting board Canvas 2D renderer + pointer stroke handling
     portraits/    # (Planned) Parametric code-synthesized inspector portraits and expressions
