@@ -1,0 +1,137 @@
+import type { InspectorKind } from '../../domain/rules/directives';
+import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
+import {
+  formatCitationCount,
+  formatCredits,
+  formatEyeCount,
+  formatTuberCount,
+} from './formatters';
+import type { LocalizedText } from './messages';
+
+const CITATION_FLAVOR_EN: Readonly<Record<InspectorKind, Readonly<Record<CitationCode, string>>>> = {
+  babushka: {
+    dirty_tuber: 'You tossed garden mud straight into my soup pot!',
+    unpeeled_skin: 'Still wearing half its jacket. Scrape it properly!',
+    missed_eyes: 'Those dark eyes are staring right back at me.',
+    missed_bruise: 'Cut out the soft brown rot, dear, not around it.',
+    solanine_contraband: 'Green potato in the borscht? Do you want stomachaches?',
+    excessive_flesh_waste: 'You carved a boulder down to a hazelnut!',
+    false_reject: 'Throwing away good winter food? Shame on you.',
+  },
+  ministry: {
+    dirty_tuber: 'PROTOCOL 14-B: Unwashed soil detected in cauldron batch.',
+    unpeeled_skin: 'PROTOCOL 03-A: Skin residue exceeds state tolerance.',
+    missed_eyes: 'PROTOCOL 07-C: Unexcised tuber eyes constitute sabotage.',
+    missed_bruise: 'PROTOCOL 09-D: Sub-epidermal rot passed inspection.',
+    solanine_contraband: 'SEVERE: Toxic green solanine contraband approved.',
+    excessive_flesh_waste: 'AUDIT VIOLATION: Excessive starch shaved into scrap.',
+    false_reject: 'WASTE REPORT: Compliant state tuber discarded to chute.',
+  },
+};
+
+function formatMetricEn(detail: CitationDetail): string {
+  if (
+    detail.code === 'dirty_tuber' ||
+    detail.code === 'unpeeled_skin' ||
+    detail.code === 'excessive_flesh_waste'
+  ) {
+    return `${String(Math.round(detail.actual * 100))}% (max ${String(Math.round(detail.limit * 100))}%)`;
+  }
+  if (detail.code === 'missed_eyes') {
+    return `${formatEyeCount('en', detail.actual)} (max ${String(detail.limit)})`;
+  }
+  if (detail.code === 'missed_bruise') {
+    return `${String(detail.actual)} cells (max ${String(detail.limit)})`;
+  }
+  if (detail.code === 'solanine_contraband') {
+    return 'Contraband in pot';
+  }
+  return 'Valid tuber lost';
+}
+
+export const EN_MESSAGES: LocalizedText = {
+  appTitle: 'Potatoes, Please',
+  terminalSubtitle: 'Ministry of Root Vegetables · Shift Desk',
+  switchLanguageAria: 'Switch language to Russian',
+  toggleButtonText: 'EN → RU',
+  dayLabel: 'Day',
+  quotaLabel: 'Quota',
+  memoHeading: 'Directive',
+  memoButton: 'Rules',
+  closeLabel: 'Close',
+  skinLabel: 'Skin',
+  wasteLabel: 'Waste',
+  boardHint: 'Peel both sides, then send to Pot or Reject',
+  flipButton: 'Flip',
+  potButton: 'To Pot',
+  chuteButton: 'Reject',
+  lockedDayTwo: 'Day 2',
+  dayCompleteHeading: 'Shift Ledger',
+  processedLabel: 'Judged',
+  earningsLabel: 'Gross Pay',
+  finesLabel: 'Fines',
+  netPayLabel: 'Net Pay',
+  restartDayOne: 'Restart Day 1',
+  rulebookLimitsHeading: 'Active Ministry Tolerances',
+  ruleSkinLimit: (maxPct: number) => `Remaining skin cap: ${String(maxPct)}%`,
+  ruleDirtLimit: (maxPct: number) => `Remaining dirt cap: ${String(maxPct)}%`,
+  ruleEyeLimit: (maxCells: number) => `Exposed eye cells cap: ${String(maxCells)}`,
+  ruleSolanineActive: 'Green Solanine: REJECT to chute (do not pot)',
+  ruleSolanineInactive: 'Green Solanine: Not in today’s crates',
+  ruleWasteLimit: (maxPct: number | null) =>
+    maxPct === null
+      ? 'Flesh waste audit: Inactive today'
+      : `Flesh waste cap: ${String(maxPct)}% max`,
+  ruleToolHint: (peelerUnlocked: boolean) =>
+    peelerUnlocked
+      ? 'Y-Peeler spares flesh; switch to Knife to dig deep eyes.'
+      : 'Paring Knife only today. Fast strokes shave deeper flesh.',
+  startNextDay: (nextDay: number) => `Start Day ${String(nextDay)}`,
+  passBanner: (payDelta: number) => `Accepted (+${String(payDelta)})`,
+  citationHeader: (inspector) =>
+    inspector === 'babushka' ? 'BABUSHKA’S SCOLDING' : 'MINISTRY CITATION',
+  citationFlavor: (inspector, code) => CITATION_FLAVOR_EN[inspector][code],
+  formatCitationMetric: formatMetricEn,
+  shiftVerdict: (inspector, count) => {
+    if (count === 0) {
+      return inspector === 'babushka'
+        ? 'Not a single wasted crumb. You actually earned supper.'
+        : 'Zero infractions. Exemplary root-peeling discipline.';
+    }
+    return inspector === 'babushka'
+      ? `Sloppy work (${formatCitationCount('en', count)}). Keep your eyes open tomorrow.`
+      : `Shift logged with ${formatCitationCount('en', count)}. Fines deducted from pay.`;
+  },
+  inspectorQuips: {
+    babushka: {
+      approving: '“Now that is a clean potato.”',
+      unimpressed: '“Keep scraping. Dinner won’t peel itself.”',
+      suspicious: '“Are you peeling with your elbows?”',
+      furious: '“Outrageous! Give me back my paring knife!”',
+    },
+    ministry: {
+      approving: '“Quota compliance verified. Carry on.”',
+      unimpressed: '“Awaiting next tuber for inspection.”',
+      suspicious: '“Irregularities noted in your ledger.”',
+      furious: '“Unacceptable negligence. Issuing citation.”',
+    },
+  },
+  sideNames: { front: 'Front', back: 'Back' },
+  toolNames: { paring_knife: 'Knife', bourgeois_peeler: 'Y-Peeler' },
+  inspectorNames: { babushka: 'Babushka', ministry: 'State Inspector' },
+  directiveDescriptions: {
+    clean_skin: 'Strip every scrap of skin cleanly. Check both sides before the pot.',
+    buried_eyes: 'Dig out all dark eyes and bruises. Send green tubers to the reject chute.',
+    strict_audit: 'Zero eyes, zero green contraband, and keep wasted flesh under the cap.',
+  },
+  varietyNames: {
+    young_yellow: 'Young Yellow',
+    russet: 'Common Russet',
+    red_import: 'Red Import',
+    sprouted: 'Cellar Sprouter',
+    green_contraband: 'Green Contraband',
+  },
+  formatTubers: (count) => formatTuberCount('en', count),
+  formatCitations: (count) => formatCitationCount('en', count),
+  formatCredits: (amount) => formatCredits('en', amount),
+};

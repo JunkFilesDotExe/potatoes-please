@@ -1,0 +1,137 @@
+import type { InspectorKind } from '../../domain/rules/directives';
+import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
+import {
+  formatCitationCount,
+  formatCredits,
+  formatEyeCount,
+  formatTuberCount,
+} from './formatters';
+import type { LocalizedText } from './messages';
+
+const CITATION_FLAVOR_RU: Readonly<Record<InspectorKind, Readonly<Record<CitationCode, string>>>> = {
+  babushka: {
+    dirty_tuber: 'Ты мне прямо с огорода землю в щи кидаешь!',
+    unpeeled_skin: 'Полмундира на месте осталось. Дочищай как следует!',
+    missed_eyes: 'Глазки оставил — картошка из кастрюли подмигивает.',
+    missed_bruise: 'Гниль надо вырезать дочиста, а не оставлять на авось.',
+    solanine_contraband: 'Зелёную картошку в суп? Животы всем скрутит!',
+    excessive_flesh_waste: 'Обкромсал картофелину до размера ореха!',
+    false_reject: 'Хороший клубень в ведро? Побойся зимы.',
+  },
+  ministry: {
+    dirty_tuber: 'АКТ 14-Б: В котёл допущен немытый корнеплод.',
+    unpeeled_skin: 'АКТ 03-А: Остаток кожуры превышает госнорму.',
+    missed_eyes: 'АКТ 07-В: Неудалённые глазки приравнены к халатности.',
+    missed_bruise: 'АКТ 09-Г: Подкожная порча пропущена в варочный цех.',
+    solanine_contraband: 'ТЯЖКОЕ НАРУШЕНИЕ: Зелёный соланин отправлен в котёл.',
+    excessive_flesh_waste: 'РЕВИЗИЯ: Сверхнормативный перерасход крахмала.',
+    false_reject: 'РАСТРАТА: Годный госпродукт сброшен в брак.',
+  },
+};
+
+function formatMetricRu(detail: CitationDetail): string {
+  if (
+    detail.code === 'dirty_tuber' ||
+    detail.code === 'unpeeled_skin' ||
+    detail.code === 'excessive_flesh_waste'
+  ) {
+    return `${String(Math.round(detail.actual * 100))}% (допуск ${String(Math.round(detail.limit * 100))}%)`;
+  }
+  if (detail.code === 'missed_eyes') {
+    return `${formatEyeCount('ru', detail.actual)} (допуск ${String(detail.limit)})`;
+  }
+  if (detail.code === 'missed_bruise') {
+    return `${String(detail.actual)} пят. (допуск ${String(detail.limit)})`;
+  }
+  if (detail.code === 'solanine_contraband') {
+    return 'Брак в котле';
+  }
+  return 'Годный сброшен';
+}
+
+export const RU_MESSAGES: LocalizedText = {
+  appTitle: 'Картошку, пожалуйста',
+  terminalSubtitle: 'Министерство корнеплодов · Пост смены',
+  switchLanguageAria: 'Переключить язык на английский',
+  toggleButtonText: 'RU → EN',
+  dayLabel: 'День',
+  quotaLabel: 'План',
+  memoHeading: 'Приказ',
+  memoButton: 'Правила',
+  closeLabel: 'Закрыть',
+  skinLabel: 'Кожура',
+  wasteLabel: 'Срез',
+  boardHint: 'Почисти обе стороны и отправь в кастрюлю или в брак',
+  flipButton: 'Перевернуть',
+  potButton: 'В кастрюлю',
+  chuteButton: 'В брак',
+  lockedDayTwo: 'День 2',
+  dayCompleteHeading: 'Ведомость смены',
+  processedLabel: 'Проверено',
+  earningsLabel: 'Начислено',
+  finesLabel: 'Штрафы',
+  netPayLabel: 'На руки',
+  restartDayOne: 'С начала (День 1)',
+  rulebookLimitsHeading: 'Допуски на текущую смену',
+  ruleSkinLimit: (maxPct: number) => `Остаток кожуры: до ${String(maxPct)}%`,
+  ruleDirtLimit: (maxPct: number) => `Остаток грязи: до ${String(maxPct)}%`,
+  ruleEyeLimit: (maxCells: number) => `Открытые глазки: до ${String(maxCells)} кл.`,
+  ruleSolanineActive: 'Зелёный соланин: строго В БРАК (в котёл нельзя)',
+  ruleSolanineInactive: 'Зелёный соланин: в сегодняшней поставке нет',
+  ruleWasteLimit: (maxPct: number | null) =>
+    maxPct === null
+      ? 'Контроль обрезков: сегодня не проверяется'
+      : `Потеря мякоти: до ${String(maxPct)}%`,
+  ruleToolHint: (peelerUnlocked: boolean) =>
+    peelerUnlocked
+      ? 'Овощечистка бережёт мякоть, но глубокие глазки вырезает только нож.'
+      : 'Пока только нож: резкие взмахи срезают лишнюю мякоть.',
+  startNextDay: (nextDay: number) => `Начать день ${String(nextDay)}`,
+  passBanner: (payDelta: number) => `Принято (+${String(payDelta)})`,
+  citationHeader: (inspector) =>
+    inspector === 'babushka' ? 'ВЫГОВОР ОТ БАБУШКИ' : 'ПРОТОКОЛ МИНИСТЕРСТВА',
+  citationFlavor: (inspector, code) => CITATION_FLAVOR_RU[inspector][code],
+  formatCitationMetric: formatMetricRu,
+  shiftVerdict: (inspector, count) => {
+    if (count === 0) {
+      return inspector === 'babushka'
+        ? 'Ни крошки мимо! Вот теперь садись ужинать.'
+        : 'Нарушений не выявлено. Образцовая чистка.';
+    }
+    return inspector === 'babushka'
+      ? `Небрежно (${formatCitationCount('ru', count)}). Завтра смотри в оба.`
+      : `В смене ${formatCitationCount('ru', count)}. Штрафы удержаны из оплаты.`;
+  },
+  inspectorQuips: {
+    babushka: {
+      approving: '«Вот это любо-дорого — чистый клубень.»',
+      unimpressed: '«Не отвлекайся, ужин сам себя не почистит.»',
+      suspicious: '«Ты там ножом или топором машешь?»',
+      furious: '«Безобразие! Сейчас сам пойдёшь щи хлебать без картошки!»',
+    },
+    ministry: {
+      approving: '«План выполняется по стандарту. Продолжайте.»',
+      unimpressed: '«Ожидаю следующий клубень на приёмку.»',
+      suspicious: '«Фиксирую сомнительное обращение с сырьём.»',
+      furious: '«Вопиющая халатность. Выписываю протокол.»',
+    },
+  },
+  sideNames: { front: 'Лицевая', back: 'Обратная' },
+  toolNames: { paring_knife: 'Нож', bourgeois_peeler: 'Овощечистка' },
+  inspectorNames: { babushka: 'Бабушка', ministry: 'Инспектор' },
+  directiveDescriptions: {
+    clean_skin: 'Счищай кожуру начисто. Переверни и проверь обе стороны перед кастрюлей.',
+    buried_eyes: 'Вырезай все глазки и порчу. Позеленевшие клубни отправляй в брак.',
+    strict_audit: 'Никаких глазков и зелёного брака — и не срезай лишнюю мякоть сверх нормы.',
+  },
+  varietyNames: {
+    young_yellow: 'Молодая жёлтая',
+    russet: 'Столовый клубень',
+    red_import: 'Красный импорт',
+    sprouted: 'Погребной проросший',
+    green_contraband: 'Зелёный (соланин)',
+  },
+  formatTubers: (count) => formatTuberCount('ru', count),
+  formatCitations: (count) => formatCitationCount('ru', count),
+  formatCredits: (amount) => formatCredits('ru', amount),
+};
