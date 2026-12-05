@@ -1,3 +1,4 @@
+import { DEFAULT_TUBER_GRID_SIZE } from '../potato/tuberBuffer';
 import { DAY_ONE_VARIETY_POOL, type VarietyId } from '../potato/variety';
 import { createSeededRng, nextSeededInt } from './prng';
 
@@ -13,8 +14,6 @@ export interface ShiftPreviewSnapshot {
   readonly openingVariety: VarietyId;
 }
 
-export const DEFAULT_BOARD_RESOLUTION = 128;
-
 /**
  * Builds the deterministic opening shift state for a given seed and day.
  */
@@ -29,7 +28,7 @@ export function createShiftPreview(seed: number, dayNumber = 1): ShiftPreviewSna
     inspector: normalizedDay <= 2 ? 'babushka' : 'ministry',
     quotaTarget: 6 + (normalizedDay - 1) * 4,
     activeDirective: normalizedDay === 1 ? 'clean_skin' : 'buried_eyes',
-    boardResolution: DEFAULT_BOARD_RESOLUTION,
+    boardResolution: DEFAULT_TUBER_GRID_SIZE,
     openingVariety,
   };
 }

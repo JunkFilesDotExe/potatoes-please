@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createShiftPreview, DEFAULT_BOARD_RESOLUTION } from './shiftPreview';
+import { DEFAULT_TUBER_GRID_SIZE } from '../potato/tuberBuffer';
+import { createShiftPreview } from './shiftPreview';
 
 describe('createShiftPreview', () => {
   it('runs deterministically in a DOM-free domain environment', () => {
@@ -12,7 +13,7 @@ describe('createShiftPreview', () => {
     expect(first.dayNumber).toBe(1);
     expect(first.inspector).toBe('babushka');
     expect(first.quotaTarget).toBe(6);
-    expect(first.boardResolution).toBe(DEFAULT_BOARD_RESOLUTION);
+    expect(first.boardResolution).toBe(DEFAULT_TUBER_GRID_SIZE);
   });
 
   it('escalates inspector and quota on later days', () => {
