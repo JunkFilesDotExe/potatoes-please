@@ -74,5 +74,3 @@ export const POTATO_VARIETIES: Readonly<Record<VarietyId, PotatoVarietySpec>> = 
     solaninePatchCount: 3,
   },
 };
-
-export const DAY_ONE_VARIETY_POOL: readonly VarietyId[] = ['young_yellow', 'russet', 'sprouted'];

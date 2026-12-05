@@ -17,11 +17,17 @@ describe('createShiftPreview', () => {
   });
 
   it('escalates inspector and quota on later days', () => {
+    const dayTwo = createShiftPreview(42, 2);
     const dayThree = createShiftPreview(42, 3);
+
+    expect(dayTwo.dayNumber).toBe(2);
+    expect(dayTwo.inspector).toBe('ministry');
+    expect(dayTwo.quotaTarget).toBe(10);
+    expect(dayTwo.activeDirective).toBe('buried_eyes');
 
     expect(dayThree.dayNumber).toBe(3);
     expect(dayThree.inspector).toBe('ministry');
     expect(dayThree.quotaTarget).toBe(14);
-    expect(dayThree.activeDirective).toBe('buried_eyes');
+    expect(dayThree.activeDirective).toBe('strict_audit');
   });
 });
