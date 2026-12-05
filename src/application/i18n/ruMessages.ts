@@ -1,6 +1,7 @@
 import type { InspectorKind } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import {
+  formatBruiseCount,
   formatCitationCount,
   formatCredits,
   formatEyeCount,
@@ -41,7 +42,7 @@ function formatMetricRu(detail: CitationDetail): string {
     return `${formatEyeCount('ru', detail.actual)} (допуск ${String(detail.limit)})`;
   }
   if (detail.code === 'missed_bruise') {
-    return `${String(detail.actual)} пят. (допуск ${String(detail.limit)})`;
+    return `${formatBruiseCount('ru', detail.actual)} (допуск ${String(detail.limit)})`;
   }
   if (detail.code === 'solanine_contraband') {
     return 'Брак в котле';
@@ -66,6 +67,7 @@ export const RU_MESSAGES: LocalizedText = {
   closeLabel: 'Закрыть',
   skinLabel: 'Кожура',
   wasteLabel: 'Срез',
+  spotsLabel: 'Пятна',
   boardHint: 'Почисти обе стороны и отправь в кастрюлю или в брак',
   flipButton: 'Перевернуть',
   potButton: 'В кастрюлю',
@@ -80,7 +82,8 @@ export const RU_MESSAGES: LocalizedText = {
   rulebookLimitsHeading: 'Допуски на текущую смену',
   ruleSkinLimit: (maxPct: number) => `Остаток кожуры: до ${String(maxPct)}%`,
   ruleDirtLimit: (maxPct: number) => `Остаток грязи: до ${String(maxPct)}%`,
-  ruleEyeLimit: (maxCells: number) => `Открытые глазки: до ${String(maxCells)} кл.`,
+  ruleEyeLimit: (maxSpots: number) => `Открытые глазки: до ${formatEyeCount('ru', maxSpots)}`,
+  ruleBruiseLimit: (maxSpots: number) => `Открытая гниль: до ${formatBruiseCount('ru', maxSpots)}`,
   ruleSolanineActive: 'Зелёный соланин: строго В БРАК (в котёл нельзя)',
   ruleSolanineInactive: 'Зелёный соланин: в сегодняшней поставке нет',
   ruleWasteLimit: (maxPct: number | null) =>

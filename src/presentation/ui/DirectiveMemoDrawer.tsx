@@ -50,7 +50,8 @@ export function DirectiveMemoDrawer({
       <ul class="memo-drawer-list">
         <li>{text.ruleSkinLimit(maxSkinPct)}</li>
         <li>{text.ruleDirtLimit(maxDirtPct)}</li>
-        <li>{text.ruleEyeLimit(directive.maxExposedEyeCells)}</li>
+        <li>{text.ruleEyeLimit(directive.maxExposedEyeSpots)}</li>
+        <li>{text.ruleBruiseLimit(directive.maxExposedBruiseSpots)}</li>
         <li>
           {directive.enforceSolanineBan ? text.ruleSolanineActive : text.ruleSolanineInactive}
         </li>
