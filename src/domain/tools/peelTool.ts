@@ -63,6 +63,8 @@ export interface StrokeResult {
   readonly defectsClearedCells: number;
 }
 
+const DEFECT_CLEAR_SNAP_DEPTH = 4;
+
 interface DragTracker {
   dragId: number;
   appliedWeight: Uint8Array;
@@ -189,10 +191,12 @@ function carveCell(
       const defectKind = side.defectKind[idx] ?? DEFECT_KIND.None;
       if (defectKind !== DEFECT_KIND.None && defectDepth > 0) {
         const nextDefectDepth = Math.max(0, defectDepth - cutFlesh);
-        side.defectDepth[idx] = nextDefectDepth;
-        if (nextDefectDepth === 0) {
+        if (nextDefectDepth <= DEFECT_CLEAR_SNAP_DEPTH) {
+          side.defectDepth[idx] = 0;
           side.defectKind[idx] = DEFECT_KIND.None;
           totals.defectsClearedCells += 1;
+        } else {
+          side.defectDepth[idx] = nextDefectDepth;
         }
       }
     }

@@ -72,50 +72,23 @@ function createSyntheticTuber(front: TuberSideBuffer, back?: TuberSideBuffer): T
 
 describe('applyToolStroke', () => {
   it('strips dirt before skin and stops cleanly at the skin-flesh boundary on normal strokes', () => {
-    const side = createSyntheticSide(64, {
-      initialHeight: 150,
-      dirtDepth: 22,
-      skinDepth: 20,
-    });
+    const side = createSyntheticSide(64, { initialHeight: 150, dirtDepth: 22, skinDepth: 20 });
     const tuber = createSyntheticTuber(side);
     const centerIdx = 32 * 64 + 32;
+    const stroke = { tool: 'paring_knife', fromX: 0.5, fromY: 0.5, toX: 0.5, toY: 0.5, speedNormalized: 0.2 } as const;
 
-    const firstPass = applyToolStroke(tuber, {
-      tool: 'paring_knife',
-      fromX: 0.5,
-      fromY: 0.5,
-      toX: 0.5,
-      toY: 0.5,
-      speedNormalized: 0.2,
-    });
-
+    const firstPass = applyToolStroke(tuber, stroke);
     expect(firstPass.dirtRemoved).toBeGreaterThan(0);
     expect(side.dirtDepth[centerIdx]).toBe(0);
     expect(side.skinDepth[centerIdx]).toBeGreaterThan(0);
     expect(side.skinDepth[centerIdx]).toBeLessThan(20);
     expect(side.height[centerIdx]).toBe(150);
 
-    applyToolStroke(tuber, {
-      tool: 'paring_knife',
-      fromX: 0.5,
-      fromY: 0.5,
-      toX: 0.5,
-      toY: 0.5,
-      speedNormalized: 0.2,
-    });
-
+    applyToolStroke(tuber, stroke);
     expect(side.skinDepth[centerIdx]).toBe(0);
     expect(side.height[centerIdx]).toBe(150);
 
-    applyToolStroke(tuber, {
-      tool: 'paring_knife',
-      fromX: 0.5,
-      fromY: 0.5,
-      toX: 0.5,
-      toY: 0.5,
-      speedNormalized: 0.2,
-    });
-
+    applyToolStroke(tuber, stroke);
     expect(side.height[centerIdx]).toBeLessThan(150);
     expect(side.height[centerIdx]).toBeGreaterThanOrEqual(145);
   });
@@ -233,6 +206,32 @@ describe('applyToolStroke', () => {
     }
 
     expect(summarizeTuberSide(side).exposedEyeCells).toBe(0);
+  });
+
+  it('snaps shallow defect remnants (depth <= 4) cleanly to zero when scooped', () => {
+    const side = createSyntheticSide(64, {
+      initialHeight: 160,
+      dirtDepth: 0,
+      skinDepth: 0,
+      defectKind: DEFECT_KIND.Eye,
+      defectDepth: 20,
+    });
+    const tuber = createSyntheticTuber(side);
+    const centerIdx = 32 * 64 + 32;
+
+    const result = applyToolStroke(tuber, {
+      tool: 'paring_knife',
+      fromX: 0.5,
+      fromY: 0.5,
+      toX: 0.5,
+      toY: 0.5,
+      speedNormalized: 0.1,
+      dragId: 1,
+    });
+
+    expect(result.defectsClearedCells).toBe(1);
+    expect(side.defectDepth[centerIdx]).toBe(0);
+    expect(side.defectKind[centerIdx]).toBe(DEFECT_KIND.None);
   });
 
   it('causes noticeably higher flesh waste on fast repeated knife slashes than the Y-peeler', () => {
