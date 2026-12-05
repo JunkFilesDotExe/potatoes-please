@@ -65,12 +65,26 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
       };
     };
 
+    const releasePointer = (pointerId: number): void => {
+      if (activePointerIdRef.current !== pointerId) {
+        return;
+      }
+      activePointerIdRef.current = null;
+      if (canvas.hasPointerCapture(pointerId)) {
+        canvas.releasePointerCapture(pointerId);
+      }
+    };
+
     const handlePointerDown = (event: PointerEvent): void => {
       if (activePointerIdRef.current !== null) {
         return;
       }
       activePointerIdRef.current = event.pointerId;
-      canvas.setPointerCapture(event.pointerId);
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic or transient pointers may reject capture while remaining draggable.
+      }
       if (strokesRef.current.length >= MAX_PREVIEW_STROKES) {
         strokesRef.current.shift();
       }
@@ -81,6 +95,10 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
 
     const handlePointerMove = (event: PointerEvent): void => {
       if (activePointerIdRef.current !== event.pointerId) {
+        return;
+      }
+      if (event.pointerType === 'mouse' && event.buttons === 0) {
+        releasePointer(event.pointerId);
         return;
       }
       const currentStroke = strokesRef.current[strokesRef.current.length - 1];
@@ -97,28 +115,29 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
     };
 
     const handlePointerUp = (event: PointerEvent): void => {
-      if (activePointerIdRef.current !== event.pointerId) {
+      releasePointer(event.pointerId);
+    };
+
+    const handleLostPointerCapture = (event: PointerEvent): void => {
+      if (event.buttons !== 0) {
         return;
       }
-      activePointerIdRef.current = null;
-      if (canvas.hasPointerCapture(event.pointerId)) {
-        canvas.releasePointerCapture(event.pointerId);
-      }
+      releasePointer(event.pointerId);
     };
 
     canvas.addEventListener('pointerdown', handlePointerDown);
     canvas.addEventListener('pointermove', handlePointerMove);
-    canvas.addEventListener('pointerup', handlePointerUp);
-    canvas.addEventListener('pointercancel', handlePointerUp);
-    canvas.addEventListener('lostpointercapture', handlePointerUp);
+    canvas.addEventListener('lostpointercapture', handleLostPointerCapture);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
 
     return () => {
       observer.disconnect();
       canvas.removeEventListener('pointerdown', handlePointerDown);
       canvas.removeEventListener('pointermove', handlePointerMove);
-      canvas.removeEventListener('pointerup', handlePointerUp);
-      canvas.removeEventListener('pointercancel', handlePointerUp);
-      canvas.removeEventListener('lostpointercapture', handlePointerUp);
+      canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, []);
 
