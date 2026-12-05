@@ -48,6 +48,10 @@ export default tseslint.config(
               regex: '(^|/)(application|presentation)(/|$)',
               message: 'Domain layer must not import from application or presentation.',
             },
+            {
+              regex: '^preact(/|$)',
+              message: 'Domain layer must not import Preact.',
+            },
           ],
         },
       ],
@@ -59,6 +63,17 @@ export default tseslint.config(
       globals: {},
     },
     rules: {
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'navigator',
+        'localStorage',
+        'sessionStorage',
+        'fetch',
+        'requestAnimationFrame',
+        'HTMLCanvasElement',
+      ],
       'no-restricted-imports': [
         'error',
         {
@@ -66,6 +81,10 @@ export default tseslint.config(
             {
               regex: '(^|/)presentation(/|$)',
               message: 'Application layer must not import from presentation.',
+            },
+            {
+              regex: '^preact(/|$)',
+              message: 'Application layer must not import Preact.',
             },
           ],
         },
