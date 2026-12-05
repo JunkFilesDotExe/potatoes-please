@@ -6,31 +6,33 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-This repository is currently at **Phase 0 (bootstrap complete, no application code scaffolded yet)**. Update the directory map and verification commands below as soon as the scaffold lands.
+This repository is currently at **Milestone 1 scaffolded (`feat/project-scaffold`)**: strict TypeScript, Vite, Vitest, Preact, ESLint boundary rules, and the bilingual RU/EN boot shell are wired and verified.
 
-## Planned Architecture & Hard Boundaries
+## Architecture & Hard Boundaries
 
-Target stack: **Strict TypeScript + Vite + Vitest + Preact + Canvas 2D + ESLint**, shipped as a hosted static web app / PWA.
+Stack: **Strict TypeScript + Vite + Vitest + Preact + Canvas 2D + ESLint**, shipped as a hosted static web app / PWA.
 
 ```text
 src/
   domain/         # Pure deterministic game simulation (ZERO DOM, Canvas, Preact, or Audio)
-    potato/       # Unified 2D heightfield & multi-layer material buffer (dirt, skin, flesh, defects)
-    tools/        # Paring knife vs. Y-peeler cut depth and flesh-waste model
-    rules/        # Daily directives, grading engine, citations
-    economy/      # Shift ledger, upgrade/blueprint catalog
-    factory/      # Directed station-and-belt processing graph (Phase 2/3)
-    engine/       # Fixed-timestep loop, explicit Commands -> DomainEvents
-  application/    # Session lifecycle, save/load, RU/EN localization, event routing
+    potato/       # Potato variety specs (planned: heightfield & multi-layer material buffer)
+    engine/       # Seeded PRNG & shift preview (planned: fixed-timestep loop, Commands -> Events)
+    tools/        # (Planned) Paring knife vs. Y-peeler cut depth and flesh-waste model
+    rules/        # (Planned) Daily directives, grading engine, citations
+    economy/      # (Planned) Shift ledger, upgrade/blueprint catalog
+    factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
+  application/    # Session lifecycle, RU/EN localization, event routing
+    i18n/         # Bilingual RU/EN strings and Intl.PluralRules formatting
+    session/      # Pure boot session state (no DOM imports)
   presentation/   # Adapters subscribing to snapshots and DomainEvents
-    canvas/       # Heightfield normal-shaded blitter, cutting board, ribbons, particles
-    portraits/    # Parametric code-synthesized inspector portraits and expressions
-    input/        # Pointer Events + coalesced strokes -> domain Commands
-    ui/           # Preact HUD, memos, citations, ledgers, upgrade cards
-    audio/        # Web Audio playback for synthesized stems and procedural SFX
+    canvas/       # Tactile cutting board Canvas 2D renderer + pointer stroke handling
+    portraits/    # (Planned) Parametric code-synthesized inspector portraits and expressions
+    ui/           # Preact mobile-first HUD and directive memo
+    styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
+    audio/        # (Planned) Web Audio playback for synthesized stems and procedural SFX
 tools/
-  audio/          # Code-as-composition music synthesis pipeline
-  qa/             # Headless browser visual & touch verification scripts
+  audio/          # (Planned) Code-as-composition music synthesis pipeline
+  qa/             # (Planned) Headless browser visual & touch verification scripts
 ```
 
 ### Non-Negotiable Architectural Invariants
@@ -67,7 +69,12 @@ Quality strictly outweighs speed. Agents tend to lock into mid-file mistakes whi
 
 Run every applicable check after the final edit on a branch (never report a check as passing if you edited code after running it):
 
-- **Static gates (once scaffolded):** strict TypeScript check (including DOM-free `domain` check), ESLint boundary/quality checks, and deterministic Vitest unit tests.
+- **Static gates (run after every edit):**
+  - `npm run typecheck` — full-project strict TypeScript check (`tsc --noEmit`)
+  - `npm run typecheck:domain` — DOM-free `src/domain` compilation check (`tsconfig.domain.json` with `"lib": ["ES2022"]`, `"types": []`)
+  - `npm run lint` — ESLint flat config (`strictTypeChecked`, one-way layer import boundaries, ~300-line file length warning)
+  - `npm run test` — deterministic Vitest suite (`vitest run`)
+  - `npm run build` — production Vite bundle (`vite build`)
 - **Visual & interactive checks (when a browser tool or headless Chromium/Chrome is available):**
   - Test mobile (`390×844`, touch enabled) and desktop viewports with zero console errors, zero uncaught exceptions, and zero unintended page overflow.
   - Exercise live RU/EN switching, canvas peeling/carving strokes, flipping, and manual Pot/Chute grading.
