@@ -1,0 +1,89 @@
+import type { DomainEvent } from '../../domain/engine/shiftEngine';
+
+export type SfxId =
+  | 'peel_scrape'
+  | 'knife_gouge'
+  | 'eye_pop'
+  | 'tuber_flip'
+  | 'pot_plop'
+  | 'chute_clank'
+  | 'citation_stamp'
+  | 'shift_pass'
+  | 'day_complete';
+
+export type MusicTrackId = 'track1_main_shift';
+
+export type AudioCueCommand =
+  | {
+      readonly kind: 'sfx';
+      readonly sfx: SfxId;
+      readonly gain: number;
+    }
+  | {
+      readonly kind: 'music';
+      readonly track: MusicTrackId;
+      readonly action: 'ensure_playing' | 'duck_brief';
+    };
+
+/**
+ * Maps deterministic domain events into abstract audio cues without touching Web Audio or DOM.
+ */
+export function mapDomainEventsToAudioCues(
+  events: readonly DomainEvent[],
+): readonly AudioCueCommand[] {
+  const cues: AudioCueCommand[] = [];
+  let citationStamped = false;
+
+  for (const event of events) {
+    switch (event.type) {
+      case 'DayStarted': {
+        cues.push({ kind: 'music', track: 'track1_main_shift', action: 'ensure_playing' });
+        break;
+      }
+      case 'StrokeApplied': {
+        const { result, tool } = event;
+        if (result.defectsClearedCells > 0) {
+          cues.push({ kind: 'sfx', sfx: 'eye_pop', gain: 0.85 });
+        } else if (tool === 'paring_knife' && result.fleshRemoved > 18) {
+          cues.push({ kind: 'sfx', sfx: 'knife_gouge', gain: 0.72 });
+        } else if (result.dirtRemoved > 0 || result.skinRemoved > 0 || result.fleshRemoved > 0) {
+          cues.push({ kind: 'sfx', sfx: 'peel_scrape', gain: 0.52 });
+        }
+        break;
+      }
+      case 'TuberFlipped': {
+        cues.push({ kind: 'sfx', sfx: 'tuber_flip', gain: 0.75 });
+        break;
+      }
+      case 'TuberJudged': {
+        const { judgment } = event;
+        cues.push({
+          kind: 'sfx',
+          sfx: judgment.decision === 'pot' ? 'pot_plop' : 'chute_clank',
+          gain: 0.82,
+        });
+        if (judgment.passed) {
+          cues.push({ kind: 'sfx', sfx: 'shift_pass', gain: 0.78 });
+        }
+        break;
+      }
+      case 'CitationIssued': {
+        if (!citationStamped) {
+          citationStamped = true;
+          cues.push({ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 });
+        }
+        break;
+      }
+      case 'DayCompleted': {
+        cues.push({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });
+        cues.push({ kind: 'music', track: 'track1_main_shift', action: 'duck_brief' });
+        break;
+      }
+      case 'ToolSelected': {
+        break;
+      }
+    }
+  }
+
+  return cues;
+}

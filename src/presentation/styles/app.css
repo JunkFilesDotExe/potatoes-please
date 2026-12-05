@@ -102,27 +102,36 @@ body,
   white-space: nowrap;
 }
 
-.lang-toggle {
+.lang-toggle,
+.mute-toggle {
   appearance: none;
   cursor: pointer;
   touch-action: manipulation;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid #d4b47c;
   background: #47372a;
   color: #fff6e2;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   transition: background-color 120ms ease, transform 80ms ease;
 }
 
-.lang-toggle:hover {
+.mute-toggle.is-muted {
+  border-color: #7c6753;
+  background: #2b221c;
+  color: #b7a690;
+}
+
+.lang-toggle:hover,
+.mute-toggle:hover {
   background: #594534;
 }
 
-.lang-toggle:active {
+.lang-toggle:active,
+.mute-toggle:active {
   transform: translateY(1px);
 }
 

@@ -14,6 +14,7 @@ import { MESSAGES, type Locale, type LocalizedText } from '../i18n/messages';
 
 export interface GameSnapshot {
   readonly locale: Locale;
+  readonly muted: boolean;
   readonly text: LocalizedText;
   readonly shift: ShiftState;
   readonly tuberSummary: TuberSummary;
@@ -27,6 +28,7 @@ export interface SessionActionResult {
 export interface GameSession {
   getSnapshot: () => GameSnapshot;
   toggleLocale: () => GameSnapshot;
+  toggleMute: () => GameSnapshot;
   applyStroke: (
     fromX: number,
     fromY: number,
@@ -56,10 +58,12 @@ export function resolveLocale(languageTag: string | undefined): Locale {
  */
 export function createGameSession(initialLocale: Locale, seed = 2026): GameSession {
   let locale: Locale = initialLocale;
+  let muted = false;
   let shift = startDay(1, seed).state;
 
   const getSnapshot = (): GameSnapshot => ({
     locale,
+    muted,
     text: MESSAGES[locale],
     shift,
     tuberSummary: summarizeTuber(shift.currentTuber),
@@ -69,6 +73,10 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     getSnapshot,
     toggleLocale: () => {
       locale = locale === 'en' ? 'ru' : 'en';
+      return getSnapshot();
+    },
+    toggleMute: () => {
+      muted = !muted;
       return getSnapshot();
     },
     applyStroke: (fromX, fromY, toX, toY, speedNormalized) => {
