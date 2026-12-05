@@ -55,14 +55,46 @@ body,
 
 .desk-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px;
   background: rgba(24, 18, 15, 0.72);
   border: 1px solid var(--badge-border);
   border-radius: 10px;
   flex-shrink: 0;
+}
+
+.header-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audio-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(90, 70, 56, 0.5);
+}
+
+.volume-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  accent-color: #d4b47c;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.volume-pct {
+  min-width: 34px;
+  text-align: right;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
 .brand-block {

@@ -118,6 +118,11 @@ describe('createGameSession', () => {
     expect(session.getSnapshot().muted).toBe(false);
     expect(session.toggleMute().muted).toBe(true);
     expect(session.toggleMute().muted).toBe(false);
+
+    expect(session.getSnapshot().volume).toBe(0.75);
+    expect(session.setVolume(0.35).volume).toBe(0.35);
+    expect(session.setVolume(2).volume).toBe(1);
+    expect(session.setVolume(-0.4).volume).toBe(0);
   });
 
   it('resolves language tags safely', () => {

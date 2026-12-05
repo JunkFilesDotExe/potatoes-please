@@ -44,7 +44,8 @@ export function App({ initialLocale }: AppProps) {
 
   useEffect(() => {
     audioRef.current?.setMuted(snapshot.muted);
-  }, [snapshot.muted]);
+    audioRef.current?.setVolume(snapshot.volume);
+  }, [snapshot.muted, snapshot.volume]);
 
   useEffect(() => {
     document.documentElement.lang = snapshot.locale;
@@ -76,17 +77,33 @@ export function App({ initialLocale }: AppProps) {
   return (
     <main class="desk-shell">
       <header class="desk-header">
-        <div class="brand-block">
-          <h1 class="brand-title" data-testid="app-title">
-            {text.appTitle}
-          </h1>
-          <p class="brand-subtitle">{text.terminalSubtitle}</p>
+        <div class="header-top-row">
+          <div class="brand-block">
+            <h1 class="brand-title" data-testid="app-title">
+              {text.appTitle}
+            </h1>
+            <p class="brand-subtitle">{text.terminalSubtitle}</p>
+          </div>
+
+          <div class="header-controls">
+            <span class="day-pill" data-testid="quota-pill">
+              {text.dayLabel} {shift.dayNumber} · {shift.quotaCompleted}/{shift.directive.quotaTarget}
+            </span>
+            <button
+              type="button"
+              class="lang-toggle"
+              data-testid="lang-toggle"
+              aria-label={text.switchLanguageAria}
+              onClick={() => {
+                setSnapshot(session.toggleLocale());
+              }}
+            >
+              {text.toggleButtonText}
+            </button>
+          </div>
         </div>
 
-        <div class="header-controls">
-          <span class="day-pill" data-testid="quota-pill">
-            {text.dayLabel} {shift.dayNumber} · {shift.quotaCompleted}/{shift.directive.quotaTarget}
-          </span>
+        <div class="audio-controls-row">
           <button
             type="button"
             class={`mute-toggle${snapshot.muted ? ' is-muted' : ''}`}
@@ -100,17 +117,25 @@ export function App({ initialLocale }: AppProps) {
           >
             {snapshot.muted ? text.soundOffLabel : text.soundOnLabel}
           </button>
-          <button
-            type="button"
-            class="lang-toggle"
-            data-testid="lang-toggle"
-            aria-label={text.switchLanguageAria}
-            onClick={() => {
-              setSnapshot(session.toggleLocale());
+
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={Math.round(snapshot.volume * 100)}
+            class="volume-slider"
+            data-testid="volume-slider"
+            aria-label={text.volumeLabel}
+            onInput={(event) => {
+              audioRef.current?.unlock();
+              const nextPct = Number(event.currentTarget.value);
+              setSnapshot(session.setVolume(nextPct / 100));
             }}
-          >
-            {text.toggleButtonText}
-          </button>
+          />
+
+          <span class="volume-pct" data-testid="volume-pct">
+            {Math.round(snapshot.volume * 100)}%
+          </span>
         </div>
       </header>
 
@@ -176,6 +201,7 @@ export function App({ initialLocale }: AppProps) {
               sample.toX,
               sample.toY,
               sample.speedNormalized,
+              sample.dragId,
             );
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);

@@ -18,6 +18,7 @@ export interface LocalizedText {
   readonly muteAriaOff: string;
   readonly soundOnLabel: string;
   readonly soundOffLabel: string;
+  readonly volumeLabel: string;
   readonly dayLabel: string;
   readonly quotaLabel: string;
   readonly memoHeading: string;
