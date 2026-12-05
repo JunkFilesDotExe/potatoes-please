@@ -65,9 +65,11 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
       buried_eyes: 'Dig out all dark eyes and green spots. Reject rotten tubers.',
     },
     varietyNames: {
+      young_yellow: 'Young Yellow',
       russet: 'Common Russet',
       red_import: 'Red Import',
       sprouted: 'Cellar Sprouter',
+      green_contraband: 'Green Contraband',
     },
     formatTubers: formatEnTubers,
   },
@@ -95,9 +97,11 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
       buried_eyes: 'Вырезай глубокие глазки и зелень. Гнилые клубни отправляй в брак.',
     },
     varietyNames: {
+      young_yellow: 'Молодая жёлтая',
       russet: 'Столовый клубень',
       red_import: 'Красный импорт',
       sprouted: 'Погребной проросший',
+      green_contraband: 'Зелёный (соланин)',
     },
     formatTubers: formatRuTubers,
   },
