@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import {
+  allocateSideArrays,
+  DEFECT_KIND,
+  type TuberSideBuffer,
+  type TuberState,
+} from '../potato/tuberBuffer';
+import type { VarietyId } from '../potato/variety';
+import { getDayDirective } from './directives';
+import { evaluateTuberJudgment } from './grading';
+
+function buildControlledSide(
+  size: number,
+  options: {
+    readonly remainingDirtCells?: number;
+    readonly remainingSkinCells?: number;
+    readonly exposedEyes?: number;
+    readonly exposedBruises?: number;
+    readonly solanineCells?: number;
+    readonly fleshLostRatio?: number;
+  } = {},
+): TuberSideBuffer {
+  const arrays = allocateSideArrays(size);
+  const total = size * size;
+  const heightPerCell = 100;
+  const lostHeight = Math.round(heightPerCell * (options.fleshLostRatio ?? 0));
+
+  for (let i = 0; i < total; i += 1) {
+    arrays.initialHeight[i] = heightPerCell;
+    arrays.height[i] = Math.max(1, heightPerCell - lostHeight);
+  }
+
+  const dirtCount = options.remainingDirtCells ?? 0;
+  for (let i = 0; i < dirtCount; i += 1) {
+    arrays.dirtDepth[total - 1 - i] = 10;
+  }
+
+  const skinCount = options.remainingSkinCells ?? 0;
+  for (let i = 0; i < skinCount; i += 1) {
+    arrays.skinDepth[total - 1 - i] = 15;
+  }
+
+  let cursor = 0;
+  for (let i = 0; i < (options.exposedEyes ?? 0); i += 1) {
+    arrays.defectKind[cursor] = DEFECT_KIND.Eye;
+    arrays.defectDepth[cursor] = 20;
+    cursor += 1;
+  }
+  for (let i = 0; i < (options.exposedBruises ?? 0); i += 1) {
+    arrays.defectKind[cursor] = DEFECT_KIND.Bruise;
+    arrays.defectDepth[cursor] = 15;
+    cursor += 1;
+  }
+  const solanineCount = options.solanineCells ?? 0;
+  for (let i = 0; i < solanineCount; i += 1) {
+    arrays.defectKind[cursor] = DEFECT_KIND.SolanineGreen;
+    arrays.defectDepth[cursor] = 12;
+    cursor += 1;
+  }
+
+  return {
+    size,
+    ...arrays,
+    initialDirtCells: Math.max(dirtCount, 10),
+    initialSkinCells: total,
+    initialFleshMass: total * heightPerCell,
+    initialSolanineCells: solanineCount,
+  };
+}
+
+function buildControlledTuber(
+  variety: VarietyId,
+  frontOptions: Parameters<typeof buildControlledSide>[1] = {},
+  backOptions: Parameters<typeof buildControlledSide>[1] = {},
+): TuberState {
+  return {
+    seed: 1,
+    variety,
+    activeSide: 'front',
+    sides: {
+      front: buildControlledSide(10, frontOptions),
+      back: buildControlledSide(10, backOptions),
+    },
+  };
+}
+
+describe('directives and grading', () => {
+  it('escalates inspectors, quotas, tools, and waste rules across Days 1 to 3', () => {
+    const day1 = getDayDirective(1);
+    const day2 = getDayDirective(2);
+    const day3 = getDayDirective(3);
+
+    expect(day1.inspector).toBe('babushka');
+    expect(day1.unlockedTools).toEqual(['paring_knife']);
+    expect(day1.enforceSolanineBan).toBe(false);
+    expect(day1.maxFleshWasteRatio).toBeNull();
+
+    expect(day2.inspector).toBe('ministry');
+    expect(day2.quotaTarget).toBeGreaterThan(day1.quotaTarget);
+    expect(day2.unlockedTools).toContain('bourgeois_peeler');
+    expect(day2.enforceSolanineBan).toBe(true);
+
+    expect(day3.inspector).toBe('ministry');
+    expect(day3.quotaTarget).toBeGreaterThan(day2.quotaTarget);
+    expect(day3.maxFleshWasteRatio).not.toBeNull();
+  });
+
+  it('passes clean tubers in the pot and shifts mood to approving on streaks', () => {
+    const day1 = getDayDirective(1);
+    const cleanTuber = buildControlledTuber('young_yellow');
+
+    const first = evaluateTuberJudgment(cleanTuber, 'pot', day1, 0, 0);
+    expect(first.passed).toBe(true);
+    expect(first.citations).toEqual([]);
+    expect(first.payDelta).toBe(day1.payPerCleanTuber);
+    expect(first.inspectorMood).toBe('unimpressed');
+
+    const second = evaluateTuberJudgment(cleanTuber, 'pot', day1, 1, 0);
+    expect(second.passed).toBe(true);
+    expect(second.inspectorMood).toBe('approving');
+  });
+
+  it('cites unpeeled skin, remaining dirt, and missed eyes when approved to pot', () => {
+    const day1 = getDayDirective(1);
+    const sloppyTuber = buildControlledTuber('russet', {
+      remainingDirtCells: 4,
+      remainingSkinCells: 40,
+      exposedEyes: 5,
+    });
+
+    const judgment = evaluateTuberJudgment(sloppyTuber, 'pot', day1, 0, 0);
+    expect(judgment.passed).toBe(false);
+    expect(judgment.payDelta).toBeLessThan(0);
+    expect(judgment.inspectorMood).toBe('furious');
+    expect(judgment.citations.map((c) => c.code)).toEqual([
+      'dirty_tuber',
+      'unpeeled_skin',
+      'missed_eyes',
+    ]);
+  });
+
+  it('enforces green solanine contraband on Day 2 (pot fails, chute passes)', () => {
+    const day2 = getDayDirective(2);
+    const contraband = buildControlledTuber('green_contraband', { solanineCells: 8 });
+
+    const approvedWrong = evaluateTuberJudgment(contraband, 'pot', day2, 0, 0);
+    expect(approvedWrong.passed).toBe(false);
+    expect(approvedWrong.inspectorMood).toBe('furious');
+    expect(approvedWrong.citations.some((c) => c.code === 'solanine_contraband')).toBe(true);
+
+    const rejectedRight = evaluateTuberJudgment(contraband, 'chute', day2, 1, 0);
+    expect(rejectedRight.passed).toBe(true);
+    expect(rejectedRight.citations).toEqual([]);
+    expect(rejectedRight.payDelta).toBe(day2.payPerCleanTuber);
+  });
+
+  it('cites false rejects on clean non-contraband tubers', () => {
+    const day2 = getDayDirective(2);
+    const cleanTuber = buildControlledTuber('russet');
+
+    const falseReject = evaluateTuberJudgment(cleanTuber, 'chute', day2, 0, 0);
+    expect(falseReject.passed).toBe(false);
+    expect(falseReject.inspectorMood).toBe('suspicious');
+    expect(falseReject.citations.map((c) => c.code)).toEqual(['false_reject']);
+  });
+
+  it('enforces the Day 3 flesh-waste cap in both pot and chute', () => {
+    const day3 = getDayDirective(3);
+    const butcheredTuber = buildControlledTuber(
+      'russet',
+      { fleshLostRatio: 0.35 },
+      { fleshLostRatio: 0.35 },
+    );
+
+    const potWaste = evaluateTuberJudgment(butcheredTuber, 'pot', day3, 0, 0);
+    expect(potWaste.passed).toBe(false);
+    expect(potWaste.citations.map((c) => c.code)).toEqual(['excessive_flesh_waste']);
+
+    const chuteWaste = evaluateTuberJudgment(butcheredTuber, 'chute', day3, 0, 0);
+    expect(chuteWaste.passed).toBe(false);
+    expect(chuteWaste.citations.map((c) => c.code)).toEqual(['excessive_flesh_waste']);
+  });
+});
