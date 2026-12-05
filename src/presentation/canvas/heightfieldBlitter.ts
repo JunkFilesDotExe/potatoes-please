@@ -25,8 +25,8 @@ const OUTER_SKIN_COLORS: Readonly<Record<VarietyId, RGB>> = {
 
 const RED_INNER_SKIN: RGB = { r: 208, g: 112, b: 96 };
 const DIRT_COLOR: RGB = { r: 74, g: 52, b: 34 };
-const EYE_COLOR: RGB = { r: 72, g: 46, b: 24 };
-const BRUISE_COLOR: RGB = { r: 122, g: 88, b: 72 };
+const EYE_COLOR: RGB = { r: 44, g: 24, b: 12 };
+const BRUISE_COLOR: RGB = { r: 104, g: 68, b: 64 };
 const SOLANINE_COLOR: RGB = { r: 112, g: 158, b: 58 };
 
 function clampByte(value: number): number {
@@ -141,10 +141,10 @@ export function createHeightfieldBlitter(): HeightfieldBlitter {
             const defectDepth = side.defectDepth[idx] ?? 0;
             if (defectKind !== DEFECT_KIND.None && defectDepth > 0) {
               if (defectKind === DEFECT_KIND.Eye) {
-                const depthRatio = Math.min(1, 0.35 + defectDepth / 42);
+                const depthRatio = 0.72 + 0.28 * Math.min(1, defectDepth / 34);
                 color = mixRgb(color, EYE_COLOR, depthRatio);
               } else if (defectKind === DEFECT_KIND.Bruise) {
-                const depthRatio = Math.min(0.85, 0.28 + defectDepth / 36);
+                const depthRatio = 0.64 + 0.28 * Math.min(1, defectDepth / 28);
                 color = mixRgb(color, BRUISE_COLOR, depthRatio);
               } else if (defectKind === DEFECT_KIND.SolanineGreen) {
                 const depthRatio = Math.min(0.92, 0.45 + defectDepth / 22);
