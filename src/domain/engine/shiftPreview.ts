@@ -1,9 +1,9 @@
 import { DEFAULT_TUBER_GRID_SIZE } from '../potato/tuberBuffer';
-import { DAY_ONE_VARIETY_POOL, type VarietyId } from '../potato/variety';
+import { type VarietyId } from '../potato/variety';
+import { getDayDirective, type DirectiveCode, type InspectorKind } from '../rules/directives';
 import { createSeededRng, nextSeededInt } from './prng';
 
-export type InspectorKind = 'babushka' | 'ministry';
-export type DirectiveCode = 'clean_skin' | 'buried_eyes';
+export type { DirectiveCode, InspectorKind };
 
 export interface ShiftPreviewSnapshot {
   readonly dayNumber: number;
@@ -18,16 +18,16 @@ export interface ShiftPreviewSnapshot {
  * Builds the deterministic opening shift state for a given seed and day.
  */
 export function createShiftPreview(seed: number, dayNumber = 1): ShiftPreviewSnapshot {
-  const normalizedDay = Math.max(1, Math.floor(dayNumber));
-  const rng = createSeededRng(seed + normalizedDay * 97);
-  const varietyIndex = nextSeededInt(rng, 0, DAY_ONE_VARIETY_POOL.length);
-  const openingVariety = DAY_ONE_VARIETY_POOL[varietyIndex] ?? 'russet';
+  const directive = getDayDirective(dayNumber);
+  const rng = createSeededRng(seed + directive.dayNumber * 97);
+  const varietyIndex = nextSeededInt(rng, 0, directive.varietyPool.length);
+  const openingVariety = directive.varietyPool[varietyIndex] ?? 'russet';
 
   return {
-    dayNumber: normalizedDay,
-    inspector: normalizedDay <= 2 ? 'babushka' : 'ministry',
-    quotaTarget: 6 + (normalizedDay - 1) * 4,
-    activeDirective: normalizedDay === 1 ? 'clean_skin' : 'buried_eyes',
+    dayNumber: directive.dayNumber,
+    inspector: directive.inspector,
+    quotaTarget: directive.quotaTarget,
+    activeDirective: directive.code,
     boardResolution: DEFAULT_TUBER_GRID_SIZE,
     openingVariety,
   };

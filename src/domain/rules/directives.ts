@@ -1,0 +1,88 @@
+import type { VarietyId } from '../potato/variety';
+import type { ToolId } from '../tools/peelTool';
+
+export type InspectorKind = 'babushka' | 'ministry';
+export type DirectiveCode = 'clean_skin' | 'buried_eyes' | 'strict_audit';
+export type InspectorMood = 'approving' | 'unimpressed' | 'suspicious' | 'furious';
+
+export interface DirectiveSet {
+  readonly dayNumber: number;
+  readonly inspector: InspectorKind;
+  readonly code: DirectiveCode;
+  readonly quotaTarget: number;
+  readonly unlockedTools: readonly ToolId[];
+  readonly varietyPool: readonly VarietyId[];
+  readonly maxDirtRemainingRatio: number;
+  readonly maxSkinRemainingRatio: number;
+  readonly maxExposedEyeCells: number;
+  readonly maxExposedBruiseCells: number;
+  readonly enforceSolanineBan: boolean;
+  readonly maxFleshWasteRatio: number | null;
+  readonly payPerCleanTuber: number;
+  readonly penaltyPerCitation: number;
+  readonly contrabandPenalty: number;
+}
+
+const DAY_ONE_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
+  inspector: 'babushka',
+  code: 'clean_skin',
+  unlockedTools: ['paring_knife'],
+  varietyPool: ['young_yellow', 'russet', 'sprouted'],
+  maxDirtRemainingRatio: 0.1,
+  maxSkinRemainingRatio: 0.08,
+  maxExposedEyeCells: 2,
+  maxExposedBruiseCells: 4,
+  enforceSolanineBan: false,
+  maxFleshWasteRatio: null,
+  payPerCleanTuber: 10,
+  penaltyPerCitation: 4,
+  contrabandPenalty: 10,
+};
+
+const DAY_TWO_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
+  inspector: 'ministry',
+  code: 'buried_eyes',
+  unlockedTools: ['paring_knife', 'bourgeois_peeler'],
+  varietyPool: ['russet', 'red_import', 'sprouted', 'green_contraband'],
+  maxDirtRemainingRatio: 0.05,
+  maxSkinRemainingRatio: 0.04,
+  maxExposedEyeCells: 0,
+  maxExposedBruiseCells: 2,
+  enforceSolanineBan: true,
+  maxFleshWasteRatio: null,
+  payPerCleanTuber: 12,
+  penaltyPerCitation: 6,
+  contrabandPenalty: 14,
+};
+
+const DAY_THREE_PLUS_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
+  inspector: 'ministry',
+  code: 'strict_audit',
+  unlockedTools: ['paring_knife', 'bourgeois_peeler'],
+  varietyPool: ['russet', 'red_import', 'sprouted', 'green_contraband'],
+  maxDirtRemainingRatio: 0.04,
+  maxSkinRemainingRatio: 0.03,
+  maxExposedEyeCells: 0,
+  maxExposedBruiseCells: 0,
+  enforceSolanineBan: true,
+  maxFleshWasteRatio: 0.22,
+  payPerCleanTuber: 15,
+  penaltyPerCitation: 8,
+  contrabandPenalty: 18,
+};
+
+/**
+ * Returns the deterministic Ministry/Babushka directive set for a shift day.
+ */
+export function getDayDirective(dayNumber: number): DirectiveSet {
+  const normalizedDay = Math.max(1, Math.floor(dayNumber));
+  const quotaTarget = 6 + (normalizedDay - 1) * 4;
+
+  if (normalizedDay === 1) {
+    return { dayNumber: normalizedDay, quotaTarget, ...DAY_ONE_DIRECTIVE };
+  }
+  if (normalizedDay === 2) {
+    return { dayNumber: normalizedDay, quotaTarget, ...DAY_TWO_DIRECTIVE };
+  }
+  return { dayNumber: normalizedDay, quotaTarget, ...DAY_THREE_PLUS_DIRECTIVE };
+}

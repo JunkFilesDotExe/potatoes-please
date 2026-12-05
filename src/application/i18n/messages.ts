@@ -62,7 +62,8 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
     },
     directiveDescriptions: {
       clean_skin: 'Strip every scrap of skin cleanly. Inspect both sides before the pot.',
-      buried_eyes: 'Dig out all dark eyes and green spots. Reject rotten tubers.',
+      buried_eyes: 'Dig out all dark eyes and bruises. Send green tubers to the reject chute.',
+      strict_audit: 'Zero eyes, zero green contraband, and keep wasted flesh under the cap.',
     },
     varietyNames: {
       young_yellow: 'Young Yellow',
@@ -94,7 +95,8 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
     },
     directiveDescriptions: {
       clean_skin: 'Счищай кожуру начисто. Переверни и проверь обе стороны перед кастрюлей.',
-      buried_eyes: 'Вырезай глубокие глазки и зелень. Гнилые клубни отправляй в брак.',
+      buried_eyes: 'Вырезай все глазки и порчу. Позеленевшие клубни отправляй в брак.',
+      strict_audit: 'Никаких глазков и зелёного брака — и не срезай лишнюю мякоть сверх нормы.',
     },
     varietyNames: {
       young_yellow: 'Молодая жёлтая',
