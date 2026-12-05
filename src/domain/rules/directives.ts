@@ -14,8 +14,8 @@ export interface DirectiveSet {
   readonly varietyPool: readonly VarietyId[];
   readonly maxDirtRemainingRatio: number;
   readonly maxSkinRemainingRatio: number;
-  readonly maxExposedEyeCells: number;
-  readonly maxExposedBruiseCells: number;
+  readonly maxExposedEyeSpots: number;
+  readonly maxExposedBruiseSpots: number;
   readonly enforceSolanineBan: boolean;
   readonly maxFleshWasteRatio: number | null;
   readonly payPerCleanTuber: number;
@@ -30,8 +30,8 @@ const DAY_ONE_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
   varietyPool: ['young_yellow', 'russet', 'sprouted'],
   maxDirtRemainingRatio: 0.1,
   maxSkinRemainingRatio: 0.08,
-  maxExposedEyeCells: 2,
-  maxExposedBruiseCells: 4,
+  maxExposedEyeSpots: 1,
+  maxExposedBruiseSpots: 1,
   enforceSolanineBan: false,
   maxFleshWasteRatio: null,
   payPerCleanTuber: 10,
@@ -46,8 +46,8 @@ const DAY_TWO_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
   varietyPool: ['russet', 'red_import', 'sprouted', 'green_contraband'],
   maxDirtRemainingRatio: 0.05,
   maxSkinRemainingRatio: 0.04,
-  maxExposedEyeCells: 0,
-  maxExposedBruiseCells: 2,
+  maxExposedEyeSpots: 0,
+  maxExposedBruiseSpots: 1,
   enforceSolanineBan: true,
   maxFleshWasteRatio: null,
   payPerCleanTuber: 12,
@@ -62,8 +62,8 @@ const DAY_THREE_PLUS_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> 
   varietyPool: ['russet', 'red_import', 'sprouted', 'green_contraband'],
   maxDirtRemainingRatio: 0.04,
   maxSkinRemainingRatio: 0.03,
-  maxExposedEyeCells: 0,
-  maxExposedBruiseCells: 0,
+  maxExposedEyeSpots: 0,
+  maxExposedBruiseSpots: 0,
   enforceSolanineBan: true,
   maxFleshWasteRatio: 0.22,
   payPerCleanTuber: 15,

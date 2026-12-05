@@ -1,4 +1,6 @@
-import { DEFECT_KIND, type TuberSideBuffer, type TuberState } from './tuberBuffer';
+import { DEFECT_KIND, type DefectKind, type TuberSideBuffer, type TuberState } from './tuberBuffer';
+
+export const MIN_DEFECT_SPOT_CELLS = 5;
 
 export interface TuberSideSummary {
   readonly totalTuberCells: number;
@@ -11,6 +13,10 @@ export interface TuberSideSummary {
   readonly exposedEyeCells: number;
   readonly exposedBruiseCells: number;
   readonly exposedSolanineCells: number;
+  readonly exposedEyeSpots: number;
+  readonly exposedBruiseSpots: number;
+  readonly exposedSolanineSpots: number;
+  readonly exposedDefectSpots: number;
   readonly exposedDefectCells: number;
   readonly hiddenDefectCells: number;
   readonly hiddenSolanineCells: number;
@@ -27,14 +33,100 @@ export interface TuberSummary {
   readonly exposedEyeCells: number;
   readonly exposedBruiseCells: number;
   readonly exposedSolanineCells: number;
+  readonly exposedEyeSpots: number;
+  readonly exposedBruiseSpots: number;
+  readonly exposedSolanineSpots: number;
+  readonly exposedDefectSpots: number;
   readonly exposedDefectCells: number;
   readonly hiddenDefectCells: number;
   readonly remainingSolanineCells: number;
   readonly initialSolanineCells: number;
 }
 
+function isExposedDefectCell(side: TuberSideBuffer, idx: number, kind: DefectKind): boolean {
+  return (
+    (side.initialHeight[idx] ?? 0) > 0 &&
+    (side.skinDepth[idx] ?? 0) === 0 &&
+    (side.defectKind[idx] ?? DEFECT_KIND.None) === kind &&
+    (side.defectDepth[idx] ?? 0) > 0
+  );
+}
+
+function countExposedSpots(side: TuberSideBuffer): {
+  readonly eyeSpots: number;
+  readonly bruiseSpots: number;
+  readonly solanineSpots: number;
+} {
+  const size = side.size;
+  const visited = new Uint8Array(size * size);
+  const queue: number[] = [];
+  let eyeSpots = 0;
+  let bruiseSpots = 0;
+  let solanineSpots = 0;
+
+  for (let startIdx = 0; startIdx < size * size; startIdx += 1) {
+    if (visited[startIdx] === 1 || (side.initialHeight[startIdx] ?? 0) === 0) {
+      continue;
+    }
+    if ((side.skinDepth[startIdx] ?? 0) > 0 || (side.defectDepth[startIdx] ?? 0) === 0) {
+      continue;
+    }
+    const kind = (side.defectKind[startIdx] ?? DEFECT_KIND.None) as DefectKind;
+    if (kind === DEFECT_KIND.None) {
+      continue;
+    }
+
+    visited[startIdx] = 1;
+    queue.push(startIdx);
+    let clusterSize = 0;
+
+    while (queue.length > 0) {
+      const idx = queue.pop();
+      if (idx === undefined) {
+        break;
+      }
+      clusterSize += 1;
+      const cx = idx % size;
+      const cy = Math.floor(idx / size);
+
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = cy + dy;
+        if (ny < 0 || ny >= size) {
+          continue;
+        }
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) {
+            continue;
+          }
+          const nx = cx + dx;
+          if (nx < 0 || nx >= size) {
+            continue;
+          }
+          const nIdx = ny * size + nx;
+          if (visited[nIdx] === 0 && isExposedDefectCell(side, nIdx, kind)) {
+            visited[nIdx] = 1;
+            queue.push(nIdx);
+          }
+        }
+      }
+    }
+
+    if (clusterSize >= MIN_DEFECT_SPOT_CELLS) {
+      if (kind === DEFECT_KIND.Eye) {
+        eyeSpots += 1;
+      } else if (kind === DEFECT_KIND.Bruise) {
+        bruiseSpots += 1;
+      } else {
+        solanineSpots += 1;
+      }
+    }
+  }
+
+  return { eyeSpots, bruiseSpots, solanineSpots };
+}
+
 /**
- * Computes dirt, skin, flesh-waste, and defect metrics directly from one side buffer.
+ * Computes dirt, skin, flesh-waste, and visible defect-spot metrics directly from one side buffer.
  */
 export function summarizeTuberSide(side: TuberSideBuffer): TuberSideSummary {
   let dirtCellsRemaining = 0;
@@ -87,6 +179,9 @@ export function summarizeTuberSide(side: TuberSideBuffer): TuberSideSummary {
 
   const exposedDefectCells = exposedEyeCells + exposedBruiseCells + exposedSolanineCells;
   const remainingSolanineCells = exposedSolanineCells + hiddenSolanineCells;
+  const spots = exposedDefectCells >= MIN_DEFECT_SPOT_CELLS
+    ? countExposedSpots(side)
+    : { eyeSpots: 0, bruiseSpots: 0, solanineSpots: 0 };
 
   return {
     totalTuberCells: side.initialSkinCells,
@@ -101,6 +196,10 @@ export function summarizeTuberSide(side: TuberSideBuffer): TuberSideSummary {
     exposedEyeCells,
     exposedBruiseCells,
     exposedSolanineCells,
+    exposedEyeSpots: spots.eyeSpots,
+    exposedBruiseSpots: spots.bruiseSpots,
+    exposedSolanineSpots: spots.solanineSpots,
+    exposedDefectSpots: spots.eyeSpots + spots.bruiseSpots + spots.solanineSpots,
     exposedDefectCells,
     hiddenDefectCells,
     hiddenSolanineCells,
@@ -138,6 +237,10 @@ export function summarizeTuber(tuber: TuberState): TuberSummary {
     exposedEyeCells: front.exposedEyeCells + back.exposedEyeCells,
     exposedBruiseCells: front.exposedBruiseCells + back.exposedBruiseCells,
     exposedSolanineCells: front.exposedSolanineCells + back.exposedSolanineCells,
+    exposedEyeSpots: front.exposedEyeSpots + back.exposedEyeSpots,
+    exposedBruiseSpots: front.exposedBruiseSpots + back.exposedBruiseSpots,
+    exposedSolanineSpots: front.exposedSolanineSpots + back.exposedSolanineSpots,
+    exposedDefectSpots: front.exposedDefectSpots + back.exposedDefectSpots,
     exposedDefectCells: front.exposedDefectCells + back.exposedDefectCells,
     hiddenDefectCells: front.hiddenDefectCells + back.hiddenDefectCells,
     remainingSolanineCells: front.remainingSolanineCells + back.remainingSolanineCells,
