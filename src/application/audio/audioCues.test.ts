@@ -33,7 +33,7 @@ describe('mapDomainEventsToAudioCues', () => {
           cellsTouched: 8,
           dirtRemoved: 0,
           skinRemoved: 0,
-          fleshRemoved: 32,
+          fleshRemoved: 120,
           defectsClearedCells: 0,
         },
         summary,

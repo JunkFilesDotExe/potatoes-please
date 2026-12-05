@@ -58,6 +58,7 @@ export const RU_MESSAGES: LocalizedText = {
   muteAriaOff: 'Включить звук',
   soundOnLabel: 'Звук',
   soundOffLabel: 'Без зв.',
+  volumeLabel: 'Громкость',
   dayLabel: 'День',
   quotaLabel: 'План',
   memoHeading: 'Приказ',

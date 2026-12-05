@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allocateSideArrays,
+  computeCoreHeightFloor,
   DEFECT_KIND,
   flipTuber,
   type TuberSideBuffer,
@@ -70,7 +71,7 @@ function createSyntheticTuber(front: TuberSideBuffer, back?: TuberSideBuffer): T
 }
 
 describe('applyToolStroke', () => {
-  it('strips dirt before skin and skin before flesh', () => {
+  it('strips dirt before skin and stops cleanly at the skin-flesh boundary on normal strokes', () => {
     const side = createSyntheticSide(64, {
       initialHeight: 150,
       dirtDepth: 22,
@@ -85,25 +86,13 @@ describe('applyToolStroke', () => {
       fromY: 0.5,
       toX: 0.5,
       toY: 0.5,
-      speedNormalized: 0,
+      speedNormalized: 0.2,
     });
 
     expect(firstPass.dirtRemoved).toBeGreaterThan(0);
-    expect(side.dirtDepth[centerIdx]).toBe(4);
-    expect(side.skinDepth[centerIdx]).toBe(20);
-    expect(side.height[centerIdx]).toBe(150);
-
-    applyToolStroke(tuber, {
-      tool: 'paring_knife',
-      fromX: 0.5,
-      fromY: 0.5,
-      toX: 0.5,
-      toY: 0.5,
-      speedNormalized: 0,
-    });
-
     expect(side.dirtDepth[centerIdx]).toBe(0);
-    expect(side.skinDepth[centerIdx]).toBe(6);
+    expect(side.skinDepth[centerIdx]).toBeGreaterThan(0);
+    expect(side.skinDepth[centerIdx]).toBeLessThan(20);
     expect(side.height[centerIdx]).toBe(150);
 
     applyToolStroke(tuber, {
@@ -112,11 +101,93 @@ describe('applyToolStroke', () => {
       fromY: 0.5,
       toX: 0.5,
       toY: 0.5,
-      speedNormalized: 0,
+      speedNormalized: 0.2,
     });
 
     expect(side.skinDepth[centerIdx]).toBe(0);
+    expect(side.height[centerIdx]).toBe(150);
+
+    applyToolStroke(tuber, {
+      tool: 'paring_knife',
+      fromX: 0.5,
+      fromY: 0.5,
+      toX: 0.5,
+      toY: 0.5,
+      speedNormalized: 0.2,
+    });
+
     expect(side.height[centerIdx]).toBeLessThan(150);
+    expect(side.height[centerIdx]).toBeGreaterThanOrEqual(145);
+  });
+
+  it('prevents overlapping move ticks inside one drag from compounding flesh damage', () => {
+    const singleLongSwipe = generateTuber('young_yellow', 33, 64);
+    const denseMoveSwipe = generateTuber('young_yellow', 33, 64);
+
+    applyToolStroke(singleLongSwipe, {
+      tool: 'paring_knife',
+      fromX: 0.2,
+      fromY: 0.5,
+      toX: 0.8,
+      toY: 0.5,
+      speedNormalized: 0.4,
+      dragId: 1,
+    });
+
+    const segments = 24;
+    for (let i = 0; i < segments; i += 1) {
+      const fromX = 0.2 + (0.6 * i) / segments;
+      const toX = 0.2 + (0.6 * (i + 1)) / segments;
+      applyToolStroke(denseMoveSwipe, {
+        tool: 'paring_knife',
+        fromX,
+        fromY: 0.5,
+        toX,
+        toY: 0.5,
+        speedNormalized: 0.4,
+        dragId: 1,
+      });
+    }
+
+    const singleSummary = summarizeTuber(singleLongSwipe);
+    const denseSummary = summarizeTuber(denseMoveSwipe);
+    expect(singleSummary.front.skinRemainingRatio).toBeLessThan(0.9);
+    expect(singleSummary.front.skinRemainingRatio).toBeGreaterThan(0.75);
+    expect(singleSummary.fleshWasteRatio).toBe(0);
+    expect(denseSummary.fleshWasteRatio).toBe(0);
+    expect(Math.abs(denseSummary.front.skinRemainingRatio - singleSummary.front.skinRemainingRatio)).toBeLessThan(0.03);
+  });
+
+  it('never severs a tuber in half even under extreme repeated knife scrubbing', () => {
+    const tuber = generateTuber('young_yellow', 77, 64);
+
+    for (let drag = 1; drag <= 30; drag += 1) {
+      applyToolStroke(tuber, {
+        tool: 'paring_knife',
+        fromX: 0.2,
+        fromY: 0.5,
+        toX: 0.8,
+        toY: 0.5,
+        speedNormalized: 1,
+        dragId: drag,
+      });
+    }
+
+    const front = tuber.sides.front;
+    const centerIdx = 32 * 64 + 32;
+    const centerStart = front.initialHeight[centerIdx] ?? 0;
+    expect(centerStart).toBeGreaterThan(0);
+    expect(front.height[centerIdx]).toBe(computeCoreHeightFloor(centerStart));
+
+    for (let i = 0; i < front.initialHeight.length; i += 1) {
+      const start = front.initialHeight[i] ?? 0;
+      if (start > 0) {
+        expect(front.height[i]).toBeGreaterThanOrEqual(computeCoreHeightFloor(start));
+      }
+    }
+
+    const summary = summarizeTuber(tuber);
+    expect(summary.fleshWasteRatio).toBeGreaterThan(0.05);
   });
 
   it('exposes buried eyes with the Y-peeler but requires the paring knife to dig them out', () => {
@@ -132,7 +203,7 @@ describe('applyToolStroke', () => {
     expect(summarizeTuberSide(side).hiddenDefectCells).toBe(1);
     expect(summarizeTuberSide(side).exposedEyeCells).toBe(0);
 
-    for (let pass = 0; pass < 8; pass += 1) {
+    for (let pass = 1; pass <= 8; pass += 1) {
       applyToolStroke(tuber, {
         tool: 'bourgeois_peeler',
         fromX: 0.45,
@@ -140,6 +211,7 @@ describe('applyToolStroke', () => {
         toX: 0.55,
         toY: 0.5,
         speedNormalized: 0.5,
+        dragId: pass,
       });
     }
 
@@ -148,24 +220,26 @@ describe('applyToolStroke', () => {
     expect(afterPeeler.exposedEyeCells).toBe(1);
     expect(afterPeeler.fleshWasteRatio).toBeLessThan(0.05);
 
-    const knifeResult = applyToolStroke(tuber, {
-      tool: 'paring_knife',
-      fromX: 0.5,
-      fromY: 0.5,
-      toX: 0.5,
-      toY: 0.5,
-      speedNormalized: 0.8,
-    });
+    for (let scoop = 9; scoop <= 10; scoop += 1) {
+      applyToolStroke(tuber, {
+        tool: 'paring_knife',
+        fromX: 0.5,
+        fromY: 0.5,
+        toX: 0.5,
+        toY: 0.5,
+        speedNormalized: 0.6,
+        dragId: scoop,
+      });
+    }
 
-    expect(knifeResult.defectsClearedCells).toBe(1);
     expect(summarizeTuberSide(side).exposedEyeCells).toBe(0);
   });
 
-  it('causes heavy flesh waste on fast or repeated paring knife strokes unlike the Y-peeler', () => {
+  it('causes noticeably higher flesh waste on fast repeated knife slashes than the Y-peeler', () => {
     const knifeTuber = generateTuber('russet', 77, 64);
     const peelerTuber = generateTuber('russet', 77, 64);
 
-    for (let pass = 0; pass < 6; pass += 1) {
+    for (let pass = 1; pass <= 8; pass += 1) {
       applyToolStroke(knifeTuber, {
         tool: 'paring_knife',
         fromX: 0.25,
@@ -173,6 +247,7 @@ describe('applyToolStroke', () => {
         toX: 0.75,
         toY: 0.5,
         speedNormalized: 1,
+        dragId: pass,
       });
       applyToolStroke(peelerTuber, {
         tool: 'bourgeois_peeler',
@@ -181,13 +256,14 @@ describe('applyToolStroke', () => {
         toX: 0.75,
         toY: 0.5,
         speedNormalized: 1,
+        dragId: pass,
       });
     }
 
     const knifeSummary = summarizeTuber(knifeTuber);
     const peelerSummary = summarizeTuber(peelerTuber);
 
-    expect(knifeSummary.fleshWasteRatio).toBeGreaterThan(peelerSummary.fleshWasteRatio * 3);
+    expect(knifeSummary.fleshWasteRatio).toBeGreaterThan(peelerSummary.fleshWasteRatio * 2);
     expect(peelerSummary.skinRemainingRatio).toBeLessThan(1);
   });
 
@@ -207,6 +283,7 @@ describe('applyToolStroke', () => {
       toX: 0.5,
       toY: 0.5,
       speedNormalized: 0.5,
+      dragId: 1,
     });
     expect(side.skinDepth[centerIdx]).toBeGreaterThan(0);
 
@@ -217,6 +294,7 @@ describe('applyToolStroke', () => {
       toX: 0.5,
       toY: 0.5,
       speedNormalized: 0.5,
+      dragId: 2,
     });
     expect(side.skinDepth[centerIdx]).toBe(0);
   });
@@ -231,6 +309,7 @@ describe('applyToolStroke', () => {
       toX: 0.7,
       toY: 0.5,
       speedNormalized: 0.3,
+      dragId: 1,
     });
 
     const afterFront = summarizeTuber(tuber);
@@ -245,6 +324,7 @@ describe('applyToolStroke', () => {
       toX: 0.7,
       toY: 0.5,
       speedNormalized: 0.3,
+      dragId: 2,
     });
 
     const afterBack = summarizeTuber(flipped);

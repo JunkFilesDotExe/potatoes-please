@@ -36,6 +36,7 @@ function resolveAssetUrl(clipName: string, ext: AudioFormatExt): string {
 export interface AudioEngine {
   unlock: () => void;
   setMuted: (muted: boolean) => void;
+  setVolume: (volume: number) => void;
   dispatchCues: (cues: readonly AudioCueCommand[]) => void;
   dispose: () => void;
 }
@@ -50,6 +51,7 @@ export function createAudioEngine(): AudioEngine {
   let musicGain: GainNode | null = null;
   let sfxGain: GainNode | null = null;
   let muted = false;
+  let volume = 0.75;
   let disposed = false;
   let musicStarted = false;
   let musicSource: AudioBufferSourceNode | null = null;
@@ -72,7 +74,7 @@ export function createAudioEngine(): AudioEngine {
       musicGain = ctx.createGain();
       sfxGain = ctx.createGain();
 
-      masterGain.gain.value = muted ? 0 : 1;
+      masterGain.gain.value = muted ? 0 : volume;
       musicGain.gain.value = 0.42;
       sfxGain.gain.value = 0.85;
 
@@ -186,13 +188,21 @@ export function createAudioEngine(): AudioEngine {
     startMusicLoop('track1_main_shift');
   };
 
+  const applyMasterGain = (): void => {
+    if (ctx !== null && masterGain !== null) {
+      masterGain.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.02);
+    }
+  };
+
   return {
     unlock,
     setMuted: (nextMuted: boolean) => {
       muted = nextMuted;
-      if (ctx !== null && masterGain !== null) {
-        masterGain.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.02);
-      }
+      applyMasterGain();
+    },
+    setVolume: (nextVolume: number) => {
+      volume = Math.max(0, Math.min(1, nextVolume));
+      applyMasterGain();
     },
     dispatchCues: (cues: readonly AudioCueCommand[]) => {
       for (const cue of cues) {

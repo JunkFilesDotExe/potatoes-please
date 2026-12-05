@@ -15,6 +15,7 @@ import { MESSAGES, type Locale, type LocalizedText } from '../i18n/messages';
 export interface GameSnapshot {
   readonly locale: Locale;
   readonly muted: boolean;
+  readonly volume: number;
   readonly text: LocalizedText;
   readonly shift: ShiftState;
   readonly tuberSummary: TuberSummary;
@@ -29,12 +30,14 @@ export interface GameSession {
   getSnapshot: () => GameSnapshot;
   toggleLocale: () => GameSnapshot;
   toggleMute: () => GameSnapshot;
+  setVolume: (volume: number) => GameSnapshot;
   applyStroke: (
     fromX: number,
     fromY: number,
     toX: number,
     toY: number,
     speedNormalized: number,
+    dragId?: number,
   ) => SessionActionResult;
   flipTuber: () => SessionActionResult;
   selectTool: (tool: ToolId) => SessionActionResult;
@@ -59,11 +62,13 @@ export function resolveLocale(languageTag: string | undefined): Locale {
 export function createGameSession(initialLocale: Locale, seed = 2026): GameSession {
   let locale: Locale = initialLocale;
   let muted = false;
+  let volume = 0.75;
   let shift = startDay(1, seed).state;
 
   const getSnapshot = (): GameSnapshot => ({
     locale,
     muted,
+    volume,
     text: MESSAGES[locale],
     shift,
     tuberSummary: summarizeTuber(shift.currentTuber),
@@ -79,8 +84,19 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
       muted = !muted;
       return getSnapshot();
     },
-    applyStroke: (fromX, fromY, toX, toY, speedNormalized) => {
-      const outcome = applyBoardStroke(shift, { fromX, fromY, toX, toY, speedNormalized });
+    setVolume: (nextVolume: number) => {
+      volume = Math.max(0, Math.min(1, nextVolume));
+      return getSnapshot();
+    },
+    applyStroke: (fromX, fromY, toX, toY, speedNormalized, dragId) => {
+      const outcome = applyBoardStroke(shift, {
+        fromX,
+        fromY,
+        toX,
+        toY,
+        speedNormalized,
+        dragId,
+      });
       shift = outcome.state;
       return { snapshot: getSnapshot(), events: outcome.events };
     },

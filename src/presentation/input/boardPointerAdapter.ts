@@ -10,6 +10,7 @@ export interface BoardStrokeSample {
   readonly dirX: number;
   readonly dirY: number;
   readonly speedNormalized: number;
+  readonly dragId: number;
 }
 
 export interface BoardPointerCallbacks {
@@ -26,6 +27,7 @@ export interface BoardPointerCallbacks {
 
 interface ActivePointer {
   readonly pointerId: number;
+  readonly dragId: number;
   lastLocalX: number;
   lastLocalY: number;
   lastTimeMs: number;
@@ -52,6 +54,7 @@ export function attachBoardPointerAdapter(
   callbacks: BoardPointerCallbacks,
 ): () => void {
   let active: ActivePointer | null = null;
+  let nextDragId = 1;
 
   const toLocal = (event: PointerEvent): { x: number; y: number } => {
     const rect = canvas.getBoundingClientRect();
@@ -78,8 +81,11 @@ export function attachBoardPointerAdapter(
       return;
     }
     const local = toLocal(event);
+    const dragId = nextDragId;
+    nextDragId += 1;
     active = {
       pointerId: event.pointerId,
+      dragId,
       lastLocalX: local.x,
       lastLocalY: local.y,
       lastTimeMs: event.timeStamp,
@@ -106,6 +112,7 @@ export function attachBoardPointerAdapter(
         dirX: 1,
         dirY: 0,
         speedNormalized: 0.12,
+        dragId,
       });
     }
   };
@@ -136,7 +143,7 @@ export function attachBoardPointerAdapter(
       const dx = local.x - active.lastLocalX;
       const dy = local.y - active.lastLocalY;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 1.5) {
+      if (dist < 4) {
         continue;
       }
 
@@ -169,6 +176,7 @@ export function attachBoardPointerAdapter(
           dirX: dx / dist,
           dirY: dy / dist,
           speedNormalized,
+          dragId: active.dragId,
         });
       }
     }

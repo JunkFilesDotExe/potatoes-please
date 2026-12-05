@@ -58,6 +58,7 @@ export const EN_MESSAGES: LocalizedText = {
   muteAriaOff: 'Unmute audio',
   soundOnLabel: 'SFX',
   soundOffLabel: 'Muted',
+  volumeLabel: 'Master volume',
   dayLabel: 'Day',
   quotaLabel: 'Quota',
   memoHeading: 'Directive',

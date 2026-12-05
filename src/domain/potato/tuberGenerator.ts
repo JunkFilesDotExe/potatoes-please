@@ -1,6 +1,7 @@
 import { createSeededRng, nextSeededInt } from '../engine/prng';
 import {
   allocateSideArrays,
+  computeCoreHeightFloor,
   DEFAULT_TUBER_GRID_SIZE,
   DEFECT_KIND,
   type DefectKind,
@@ -86,7 +87,11 @@ function stampDefectCluster(
     const candidateY = Math.floor(size * (0.24 + rng() * 0.52));
     const idx = candidateY * size + candidateX;
     const cellHeight = arrays.initialHeight[idx] ?? 0;
-    if (cellHeight >= peakDepth + 24 && (arrays.defectKind[idx] ?? DEFECT_KIND.None) === DEFECT_KIND.None) {
+    const carvableDepth = cellHeight - computeCoreHeightFloor(cellHeight);
+    if (
+      carvableDepth >= peakDepth + 8 &&
+      (arrays.defectKind[idx] ?? DEFECT_KIND.None) === DEFECT_KIND.None
+    ) {
       centerX = candidateX;
       centerY = candidateY;
       found = true;
@@ -121,7 +126,11 @@ function stampDefectCluster(
 
       const t = 1 - dist / radiusCells;
       const shapedFalloff = kind === DEFECT_KIND.Eye ? t * t : Math.sqrt(t);
-      const localDepth = Math.min(cellHeight - 6, Math.max(6, Math.round(peakDepth * shapedFalloff)));
+      const maxCarvableDepth = Math.max(0, cellHeight - computeCoreHeightFloor(cellHeight) - 2);
+      if (maxCarvableDepth < 6) {
+        continue;
+      }
+      const localDepth = Math.min(maxCarvableDepth, Math.max(6, Math.round(peakDepth * shapedFalloff)));
       const existingDepth = arrays.defectDepth[idx] ?? 0;
 
       if (localDepth > existingDepth) {
