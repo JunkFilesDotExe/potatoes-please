@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { createBootSession, type BootSnapshot } from '../../application/session/bootSession';
 import type { Locale } from '../../application/i18n/messages';
 import { CuttingBoardCanvas } from '../canvas/CuttingBoardCanvas';
@@ -8,7 +8,7 @@ interface AppProps {
 }
 
 export function App({ initialLocale }: AppProps) {
-  const session = useMemo(() => createBootSession(initialLocale), [initialLocale]);
+  const [session] = useState(() => createBootSession(initialLocale));
   const [snapshot, setSnapshot] = useState<BootSnapshot>(() => session.getSnapshot());
 
   useEffect(() => {
