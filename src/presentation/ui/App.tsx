@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { mapDomainEventsToAudioCues } from '../../application/audio/audioCues';
 import type { Locale } from '../../application/i18n/messages';
 import { createGameSession, type GameSnapshot } from '../../application/session/gameSession';
+import type { DomainEvent } from '../../domain/engine/shiftEngine';
 import type { ToolId } from '../../domain/tools/peelTool';
+import { createAudioEngine, type AudioEngine } from '../audio/audioEngine';
 import { CuttingBoardCanvas } from '../canvas/CuttingBoardCanvas';
 import { InspectorPortrait } from '../portraits/InspectorPortrait';
 import { CitationSlip } from './CitationSlip';
@@ -18,11 +21,40 @@ export function App({ initialLocale }: AppProps) {
   const [tuberRevision, setTuberRevision] = useState(0);
   const [memoOpen, setMemoOpen] = useState(false);
   const [citationDismissed, setCitationDismissed] = useState(false);
+  const audioRef = useRef<AudioEngine | null>(null);
+
+  if (audioRef.current === null) {
+    audioRef.current = createAudioEngine();
+  }
+
+  useEffect(() => {
+    const engine = audioRef.current;
+    const handleFirstGesture = (): void => {
+      engine?.unlock();
+    };
+    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+    window.addEventListener('keydown', handleFirstGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+      engine?.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioRef.current?.setMuted(snapshot.muted);
+  }, [snapshot.muted]);
 
   useEffect(() => {
     document.documentElement.lang = snapshot.locale;
     document.title = snapshot.text.appTitle;
   }, [snapshot.locale, snapshot.text.appTitle]);
+
+  const emitAudio = (events: readonly DomainEvent[]): void => {
+    audioRef.current?.unlock();
+    audioRef.current?.dispatchCues(mapDomainEventsToAudioCues(events));
+  };
 
   const { text, shift, tuberSummary } = snapshot;
   const skinPct = Math.round(tuberSummary.skinRemainingRatio * 100);
@@ -55,6 +87,19 @@ export function App({ initialLocale }: AppProps) {
           <span class="day-pill" data-testid="quota-pill">
             {text.dayLabel} {shift.dayNumber} · {shift.quotaCompleted}/{shift.directive.quotaTarget}
           </span>
+          <button
+            type="button"
+            class={`mute-toggle${snapshot.muted ? ' is-muted' : ''}`}
+            data-testid="mute-toggle"
+            aria-pressed={snapshot.muted}
+            aria-label={snapshot.muted ? text.muteAriaOff : text.muteAriaOn}
+            onClick={() => {
+              audioRef.current?.unlock();
+              setSnapshot(session.toggleMute());
+            }}
+          >
+            {snapshot.muted ? text.soundOffLabel : text.soundOnLabel}
+          </button>
           <button
             type="button"
             class="lang-toggle"
@@ -134,6 +179,7 @@ export function App({ initialLocale }: AppProps) {
             );
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);
+            emitAudio(outcome.events);
             const ev = outcome.events[0];
             return ev?.type === 'StrokeApplied' ? ev.result : null;
           }}
@@ -167,6 +213,7 @@ export function App({ initialLocale }: AppProps) {
             setTuberRevision((prev) => prev + 1);
             setCitationDismissed(false);
             setMemoOpen(false);
+            emitAudio(outcome.events);
           }}
           onRestart={() => {
             const outcome = session.restartShiftOne();
@@ -174,6 +221,7 @@ export function App({ initialLocale }: AppProps) {
             setTuberRevision((prev) => prev + 1);
             setCitationDismissed(false);
             setMemoOpen(false);
+            emitAudio(outcome.events);
           }}
         />
       </div>
@@ -187,6 +235,7 @@ export function App({ initialLocale }: AppProps) {
           onClick={() => {
             const outcome = session.flipTuber();
             setSnapshot(outcome.snapshot);
+            emitAudio(outcome.events);
           }}
         >
           {text.flipButton}
@@ -214,6 +263,7 @@ export function App({ initialLocale }: AppProps) {
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);
             setCitationDismissed(false);
+            emitAudio(outcome.events);
           }}
         >
           {text.chuteButton}
@@ -229,6 +279,7 @@ export function App({ initialLocale }: AppProps) {
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);
             setCitationDismissed(false);
+            emitAudio(outcome.events);
           }}
         >
           {text.potButton}
