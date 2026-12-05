@@ -1,5 +1,8 @@
-import type { DirectiveCode, InspectorKind } from '../../domain/engine/shiftPreview';
+import type { DirectiveCode, InspectorKind } from '../../domain/rules/directives';
+import type { CitationCode } from '../../domain/rules/grading';
+import type { TuberSide } from '../../domain/potato/tuberBuffer';
 import type { VarietyId } from '../../domain/potato/variety';
+import type { ToolId } from '../../domain/tools/peelTool';
 
 export type Locale = 'ru' | 'en';
 
@@ -11,13 +14,24 @@ export interface LocalizedText {
   readonly dayLabel: string;
   readonly quotaLabel: string;
   readonly memoHeading: string;
-  readonly toolName: string;
-  readonly strokesLabel: string;
+  readonly skinLabel: string;
+  readonly wasteLabel: string;
   readonly boardHint: string;
+  readonly flipButton: string;
+  readonly potButton: string;
+  readonly chuteButton: string;
+  readonly lockedDayTwo: string;
+  readonly dayCompleteHeading: string;
+  readonly citationsLabel: string;
+  readonly netPayLabel: string;
+  readonly startNextDay: (nextDay: number) => string;
+  readonly passBanner: (payDelta: number) => string;
+  readonly sideNames: Readonly<Record<TuberSide, string>>;
+  readonly toolNames: Readonly<Record<ToolId, string>>;
   readonly inspectorNames: Readonly<Record<InspectorKind, string>>;
-  readonly inspectorQuotes: Readonly<Record<InspectorKind, string>>;
   readonly directiveDescriptions: Readonly<Record<DirectiveCode, string>>;
   readonly varietyNames: Readonly<Record<VarietyId, string>>;
+  readonly citationLabels: Readonly<Record<CitationCode, string>>;
   readonly formatTubers: (count: number) => string;
 }
 
@@ -48,20 +62,33 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
     toggleButtonText: 'EN → RU',
     dayLabel: 'Day',
     quotaLabel: 'Quota',
-    memoHeading: 'Morning Directive',
-    toolName: 'Paring Knife',
-    strokesLabel: 'Strokes',
-    boardHint: 'Drag across the tuber to test blade strokes',
+    memoHeading: 'Directive',
+    skinLabel: 'Skin',
+    wasteLabel: 'Waste',
+    boardHint: 'Peel both sides, then send to Pot or Reject',
+    flipButton: 'Flip',
+    potButton: 'To Pot',
+    chuteButton: 'Reject',
+    lockedDayTwo: 'Day 2',
+    dayCompleteHeading: 'Shift Complete',
+    citationsLabel: 'Citations',
+    netPayLabel: 'Pay',
+    startNextDay: (nextDay: number) => `Start Day ${String(nextDay)}`,
+    passBanner: (payDelta: number) => `Accepted (+${String(payDelta)})`,
+    sideNames: {
+      front: 'Front',
+      back: 'Back',
+    },
+    toolNames: {
+      paring_knife: 'Knife',
+      bourgeois_peeler: 'Y-Peeler',
+    },
     inspectorNames: {
       babushka: 'Babushka',
       ministry: 'State Inspector',
     },
-    inspectorQuotes: {
-      babushka: '"Don’t shave half the dinner into the peelings."',
-      ministry: '"Every gram of wasted starch is documented."',
-    },
     directiveDescriptions: {
-      clean_skin: 'Strip every scrap of skin cleanly. Inspect both sides before the pot.',
+      clean_skin: 'Strip every scrap of skin cleanly. Check both sides before the pot.',
       buried_eyes: 'Dig out all dark eyes and bruises. Send green tubers to the reject chute.',
       strict_audit: 'Zero eyes, zero green contraband, and keep wasted flesh under the cap.',
     },
@@ -72,6 +99,15 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
       sprouted: 'Cellar Sprouter',
       green_contraband: 'Green Contraband',
     },
+    citationLabels: {
+      dirty_tuber: 'Citation: Unwashed dirt',
+      unpeeled_skin: 'Citation: Leftover skin',
+      missed_eyes: 'Citation: Missed eyes',
+      missed_bruise: 'Citation: Leftover bruise',
+      solanine_contraband: 'Citation: Green solanine contraband',
+      excessive_flesh_waste: 'Citation: Excessive flesh waste',
+      false_reject: 'Citation: Valid tuber rejected',
+    },
     formatTubers: formatEnTubers,
   },
   ru: {
@@ -81,17 +117,30 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
     toggleButtonText: 'RU → EN',
     dayLabel: 'День',
     quotaLabel: 'План',
-    memoHeading: 'Утренний приказ',
-    toolName: 'Нож для чистки',
-    strokesLabel: 'Движений',
-    boardHint: 'Проведи по клубню, чтобы проверить ход ножа',
+    memoHeading: 'Приказ',
+    skinLabel: 'Кожура',
+    wasteLabel: 'Срез',
+    boardHint: 'Почисти обе стороны и отправь в кастрюлю или в брак',
+    flipButton: 'Перевернуть',
+    potButton: 'В кастрюлю',
+    chuteButton: 'В брак',
+    lockedDayTwo: 'День 2',
+    dayCompleteHeading: 'Смена сдана',
+    citationsLabel: 'Нарушения',
+    netPayLabel: 'Итог',
+    startNextDay: (nextDay: number) => `Начать день ${String(nextDay)}`,
+    passBanner: (payDelta: number) => `Принято (+${String(payDelta)})`,
+    sideNames: {
+      front: 'Лицевая',
+      back: 'Обратная',
+    },
+    toolNames: {
+      paring_knife: 'Нож',
+      bourgeois_peeler: 'Овощечистка',
+    },
     inspectorNames: {
       babushka: 'Бабушка',
-      ministry: 'Инспектор столовой',
-    },
-    inspectorQuotes: {
-      babushka: '«Не срежь пол-ужина вместе с кожурой.»',
-      ministry: '«Каждый лишний грамм крахмала пойдёт в протокол.»',
+      ministry: 'Инспектор',
     },
     directiveDescriptions: {
       clean_skin: 'Счищай кожуру начисто. Переверни и проверь обе стороны перед кастрюлей.',
@@ -104,6 +153,15 @@ export const MESSAGES: Readonly<Record<Locale, LocalizedText>> = {
       red_import: 'Красный импорт',
       sprouted: 'Погребной проросший',
       green_contraband: 'Зелёный (соланин)',
+    },
+    citationLabels: {
+      dirty_tuber: 'Штраф: осталась грязь',
+      unpeeled_skin: 'Штраф: осталась кожура',
+      missed_eyes: 'Штраф: не вырезаны глазки',
+      missed_bruise: 'Штраф: оставлена гниль',
+      solanine_contraband: 'Штраф: зелёный соланин в кастрюле',
+      excessive_flesh_waste: 'Штраф: слишком много обрезков',
+      false_reject: 'Штраф: хороший клубень выброшен',
     },
     formatTubers: formatRuTubers,
   },

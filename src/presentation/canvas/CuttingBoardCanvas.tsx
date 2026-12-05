@@ -1,19 +1,98 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { renderBoardScene, type StrokePoint } from './boardRenderer';
+import type { TuberSide, TuberState } from '../../domain/potato/tuberBuffer';
+import type { StrokeResult, ToolId } from '../../domain/tools/peelTool';
+import { attachBoardPointerAdapter, type BoardStrokeSample } from '../input/boardPointerAdapter';
+import {
+  spawnStrokeParticles,
+  stepParticles,
+  type PeelParticle,
+  type ToolCursorState,
+} from './boardEffects';
+import { renderCuttingBoardScene } from './boardRenderer';
+import { createHeightfieldBlitter } from './heightfieldBlitter';
 
 interface CuttingBoardCanvasProps {
+  readonly tuber: TuberState;
+  readonly tuberRevision: number;
+  readonly activeTool: ToolId;
+  readonly sideLabel: string;
   readonly hintText: string;
-  readonly onStroke: () => void;
+  readonly disabled: boolean;
+  readonly onStrokeSegment: (sample: BoardStrokeSample) => StrokeResult | null;
 }
 
-const MAX_PREVIEW_STROKES = 120;
+interface FlipAnimation {
+  readonly fromSide: TuberSide;
+  readonly toSide: TuberSide;
+  readonly startMs: number;
+  readonly durationMs: number;
+}
 
-export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasProps) {
+export function CuttingBoardCanvas({
+  tuber,
+  tuberRevision,
+  activeTool,
+  sideLabel,
+  hintText,
+  disabled,
+  onStrokeSegment,
+}: CuttingBoardCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const strokesRef = useRef<StrokePoint[][]>([]);
-  const activePointerIdRef = useRef<number | null>(null);
-  const onStrokeRef = useRef(onStroke);
-  onStrokeRef.current = onStroke;
+  const particlesRef = useRef<PeelParticle[]>([]);
+  const cursorRef = useRef<ToolCursorState>({
+    visible: false,
+    x: 0,
+    y: 0,
+    angleRad: 0,
+    pressing: false,
+  });
+  const flipAnimRef = useRef<FlipAnimation | null>(null);
+  const prevTuberIdentityRef = useRef<{ seed: number; side: TuberSide; revision: number }>({
+    seed: tuber.seed,
+    side: tuber.activeSide,
+    revision: tuberRevision,
+  });
+
+  const latestPropsRef = useRef({ tuber, tuberRevision, activeTool, disabled, onStrokeSegment });
+  latestPropsRef.current = { tuber, tuberRevision, activeTool, disabled, onStrokeSegment };
+
+  const dirtyBlitRef = useRef(true);
+  const requestFrameRef = useRef<(() => void) | null>(null);
+
+  if (prevTuberIdentityRef.current.seed !== tuber.seed) {
+    prevTuberIdentityRef.current = {
+      seed: tuber.seed,
+      side: tuber.activeSide,
+      revision: tuberRevision,
+    };
+    flipAnimRef.current = null;
+    particlesRef.current = [];
+    dirtyBlitRef.current = true;
+  } else if (prevTuberIdentityRef.current.side !== tuber.activeSide) {
+    flipAnimRef.current = {
+      fromSide: prevTuberIdentityRef.current.side,
+      toSide: tuber.activeSide,
+      startMs: performance.now(),
+      durationMs: 220,
+    };
+    prevTuberIdentityRef.current = {
+      seed: tuber.seed,
+      side: tuber.activeSide,
+      revision: tuberRevision,
+    };
+    dirtyBlitRef.current = true;
+  } else if (prevTuberIdentityRef.current.revision !== tuberRevision) {
+    prevTuberIdentityRef.current = {
+      seed: tuber.seed,
+      side: tuber.activeSide,
+      revision: tuberRevision,
+    };
+    dirtyBlitRef.current = true;
+  }
+
+  useEffect(() => {
+    requestFrameRef.current?.();
+  }, [tuber, tuberRevision, activeTool, disabled]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -25,10 +104,48 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
       return undefined;
     }
 
+    const blitter = createHeightfieldBlitter();
+    let cachedTuberCanvas: HTMLCanvasElement | null = null;
+    let blittedSide: TuberSide | null = null;
     let cssWidth = 300;
     let cssHeight = 300;
+    let rafId = 0;
+    let lastFrameMs = performance.now();
 
-    const redraw = (): void => {
+    const drawFrame = (nowMs: number): void => {
+      rafId = 0;
+      const dtMs = Math.min(48, Math.max(0, nowMs - lastFrameMs));
+      lastFrameMs = nowMs;
+
+      const { tuber: currentTuber, activeTool: currentTool } = latestPropsRef.current;
+
+      let renderSide: TuberSide = currentTuber.activeSide;
+      let flipScaleX = 1;
+      let animActive = false;
+
+      const flip = flipAnimRef.current;
+      if (flip !== null) {
+        const elapsed = nowMs - flip.startMs;
+        if (elapsed >= flip.durationMs) {
+          flipAnimRef.current = null;
+        } else {
+          const progress = elapsed / flip.durationMs;
+          renderSide = progress < 0.5 ? flip.fromSide : flip.toSide;
+          flipScaleX = Math.cos(progress * Math.PI);
+          animActive = true;
+        }
+      }
+
+      if (dirtyBlitRef.current || cachedTuberCanvas === null || blittedSide !== renderSide) {
+        cachedTuberCanvas = blitter.blitToCanvas(
+          currentTuber.sides[renderSide],
+          currentTuber.variety,
+        );
+        blittedSide = renderSide;
+        dirtyBlitRef.current = false;
+      }
+
+      const particlesAlive = stepParticles(particlesRef.current, dtMs);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const targetWidth = Math.max(1, Math.round(cssWidth * dpr));
       const targetHeight = Math.max(1, Math.round(cssHeight * dpr));
@@ -36,16 +153,37 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
         canvas.width = targetWidth;
         canvas.height = targetHeight;
       }
+
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      renderBoardScene(context, cssWidth, cssHeight, strokesRef.current);
+      renderCuttingBoardScene(context, {
+        width: cssWidth,
+        height: cssHeight,
+        tuberCanvas: cachedTuberCanvas,
+        activeTool: currentTool,
+        flipScaleX,
+        particles: particlesRef.current,
+        cursor: cursorRef.current,
+      });
+
+      if (animActive || particlesAlive) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
     };
+
+    const scheduleFrame = (): void => {
+      if (rafId === 0) {
+        lastFrameMs = performance.now();
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+    requestFrameRef.current = scheduleFrame;
 
     const syncSize = (): void => {
       const rect = canvas.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         cssWidth = rect.width;
         cssHeight = rect.height;
-        redraw();
+        drawFrame(performance.now());
       }
     };
 
@@ -55,89 +193,37 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
     observer.observe(canvas);
     syncSize();
 
-    const toNormalizedPoint = (event: PointerEvent): StrokePoint => {
-      const rect = canvas.getBoundingClientRect();
-      const safeW = Math.max(1, rect.width);
-      const safeH = Math.max(1, rect.height);
-      return {
-        x: (event.clientX - rect.left) / safeW,
-        y: (event.clientY - rect.top) / safeH,
-      };
-    };
-
-    const releasePointer = (pointerId: number): void => {
-      if (activePointerIdRef.current !== pointerId) {
-        return;
-      }
-      activePointerIdRef.current = null;
-      if (canvas.hasPointerCapture(pointerId)) {
-        canvas.releasePointerCapture(pointerId);
-      }
-    };
-
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (activePointerIdRef.current !== null) {
-        return;
-      }
-      activePointerIdRef.current = event.pointerId;
-      try {
-        canvas.setPointerCapture(event.pointerId);
-      } catch {
-        // Synthetic or transient pointers may reject capture while remaining draggable.
-      }
-      if (strokesRef.current.length >= MAX_PREVIEW_STROKES) {
-        strokesRef.current.shift();
-      }
-      strokesRef.current.push([toNormalizedPoint(event)]);
-      onStrokeRef.current();
-      redraw();
-    };
-
-    const handlePointerMove = (event: PointerEvent): void => {
-      if (activePointerIdRef.current !== event.pointerId) {
-        return;
-      }
-      if (event.pointerType === 'mouse' && event.buttons === 0) {
-        releasePointer(event.pointerId);
-        return;
-      }
-      const currentStroke = strokesRef.current[strokesRef.current.length - 1];
-      if (currentStroke === undefined) {
-        return;
-      }
-      const events =
-        typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [event];
-      const batch = events.length > 0 ? events : [event];
-      for (const sample of batch) {
-        currentStroke.push(toNormalizedPoint(sample));
-      }
-      redraw();
-    };
-
-    const handlePointerUp = (event: PointerEvent): void => {
-      releasePointer(event.pointerId);
-    };
-
-    const handleLostPointerCapture = (event: PointerEvent): void => {
-      if (event.buttons !== 0) {
-        return;
-      }
-      releasePointer(event.pointerId);
-    };
-
-    canvas.addEventListener('pointerdown', handlePointerDown);
-    canvas.addEventListener('pointermove', handlePointerMove);
-    canvas.addEventListener('lostpointercapture', handleLostPointerCapture);
-    window.addEventListener('pointerup', handlePointerUp);
-    window.addEventListener('pointercancel', handlePointerUp);
+    const detachPointer = attachBoardPointerAdapter(canvas, {
+      isInputBlocked: () => latestPropsRef.current.disabled || flipAnimRef.current !== null,
+      onStrokeSegment: (sample) => {
+        const result = latestPropsRef.current.onStrokeSegment(sample);
+        if (result !== null && result.cellsTouched > 0) {
+          dirtyBlitRef.current = true;
+          spawnStrokeParticles(
+            particlesRef.current,
+            sample.localX,
+            sample.localY,
+            sample.dirX,
+            sample.dirY,
+            result,
+            latestPropsRef.current.tuber.variety,
+          );
+          scheduleFrame();
+        }
+      },
+      onCursorMove: (localX, localY, angleRad, pressing, visible) => {
+        cursorRef.current = { visible, x: localX, y: localY, angleRad, pressing };
+        scheduleFrame();
+      },
+    });
 
     return () => {
+      requestFrameRef.current = null;
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
       observer.disconnect();
-      canvas.removeEventListener('pointerdown', handlePointerDown);
-      canvas.removeEventListener('pointermove', handlePointerMove);
-      canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
-      window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', handlePointerUp);
+      detachPointer();
     };
   }, []);
 
@@ -149,6 +235,9 @@ export function CuttingBoardCanvas({ hintText, onStroke }: CuttingBoardCanvasPro
         class="cutting-board-canvas"
         data-testid="cutting-board"
       />
+      <div class="board-side-badge" data-testid="side-badge">
+        {sideLabel}
+      </div>
       <div class="board-hint">{hintText}</div>
     </div>
   );
