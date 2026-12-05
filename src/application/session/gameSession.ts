@@ -1,4 +1,10 @@
 import {
+  cleanCurrentTuberDefects,
+  completeCurrentDay,
+  spawnVarietyInShift,
+  stripCurrentTuberSkin,
+} from '../../domain/engine/shiftDevCommands';
+import {
   applyBoardStroke,
   flipCurrentTuber,
   judgeCurrentTuber,
@@ -8,6 +14,7 @@ import {
   type ShiftState,
 } from '../../domain/engine/shiftEngine';
 import { summarizeTuber, type TuberSummary } from '../../domain/potato/tuberMetrics';
+import type { VarietyId } from '../../domain/potato/variety';
 import type { JudgmentDecision } from '../../domain/rules/grading';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { MESSAGES, type Locale, type LocalizedText } from '../i18n/messages';
@@ -44,6 +51,11 @@ export interface GameSession {
   judgeTuber: (decision: JudgmentDecision) => SessionActionResult;
   startNextDay: () => SessionActionResult;
   restartShiftOne: () => SessionActionResult;
+  jumpToDay: (dayNumber: number) => SessionActionResult;
+  spawnVariety: (variety: VarietyId) => SessionActionResult;
+  stripSkin: () => SessionActionResult;
+  cleanSpots: () => SessionActionResult;
+  finishDay: () => SessionActionResult;
 }
 
 /**
@@ -122,6 +134,31 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     },
     restartShiftOne: () => {
       const outcome = startDay(1, seed);
+      shift = outcome.state;
+      return { snapshot: getSnapshot(), events: outcome.events };
+    },
+    jumpToDay: (dayNumber: number) => {
+      const outcome = startDay(dayNumber, seed);
+      shift = outcome.state;
+      return { snapshot: getSnapshot(), events: outcome.events };
+    },
+    spawnVariety: (variety: VarietyId) => {
+      const outcome = spawnVarietyInShift(shift, variety);
+      shift = outcome.state;
+      return { snapshot: getSnapshot(), events: outcome.events };
+    },
+    stripSkin: () => {
+      const outcome = stripCurrentTuberSkin(shift);
+      shift = outcome.state;
+      return { snapshot: getSnapshot(), events: outcome.events };
+    },
+    cleanSpots: () => {
+      const outcome = cleanCurrentTuberDefects(shift);
+      shift = outcome.state;
+      return { snapshot: getSnapshot(), events: outcome.events };
+    },
+    finishDay: () => {
+      const outcome = completeCurrentDay(shift);
       shift = outcome.state;
       return { snapshot: getSnapshot(), events: outcome.events };
     },

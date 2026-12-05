@@ -10,5 +10,7 @@ if (rootElement === null) {
 }
 
 const initialLocale = resolveLocale(navigator.language);
+const devMode =
+  import.meta.env.DEV || new URLSearchParams(window.location.search).get('dev') === '1';
 
-render(<App initialLocale={initialLocale} />, rootElement);
+render(<App initialLocale={initialLocale} devMode={devMode} />, rootElement);
