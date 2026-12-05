@@ -139,6 +139,22 @@ describe('createGameSession', () => {
     expect(session.setVolume(0.35).volume).toBe(0.35);
     expect(session.setVolume(2).volume).toBe(1);
     expect(session.setVolume(-0.4).volume).toBe(0);
+
+    const jumped = session.jumpToDay(2);
+    expect(jumped.snapshot.shift.dayNumber).toBe(2);
+    expect(jumped.snapshot.shift.directive.inspector).toBe('ministry');
+
+    const spawned = session.spawnVariety('red_import');
+    expect(spawned.snapshot.shift.currentTuber.variety).toBe('red_import');
+
+    const stripped = session.stripSkin();
+    expect(stripped.snapshot.tuberSummary.skinRemainingRatio).toBe(0);
+
+    const cleaned = session.cleanSpots();
+    expect(cleaned.snapshot.tuberSummary.exposedDefectSpots).toBe(0);
+
+    const finished = session.finishDay();
+    expect(finished.snapshot.shift.phase).toBe('day_complete');
   });
 
   it('resolves language tags safely', () => {

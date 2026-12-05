@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cleanCurrentTuberDefects,
+  completeCurrentDay,
+  spawnVarietyInShift,
+  stripCurrentTuberSkin,
+} from './shiftDevCommands';
+import {
   applyBoardStroke,
   flipCurrentTuber,
   judgeCurrentTuber,
@@ -83,5 +89,21 @@ describe('shiftEngine', () => {
     expect(state.phase).toBe('day_complete');
     expect(state.quotaCompleted).toBe(state.directive.quotaTarget);
     expect(lastEvents.some((e) => e.type === 'DayCompleted')).toBe(true);
+  });
+
+  it('supports deterministic dev helper commands without DOM', () => {
+    const started = startDay(2, 100);
+    const spawned = spawnVarietyInShift(started.state, 'green_contraband');
+    expect(spawned.state.currentTuber.variety).toBe('green_contraband');
+
+    const stripped = stripCurrentTuberSkin(spawned.state);
+    expect(stripped.state.currentTuber.sides.front.skinDepth.every((v) => v === 0)).toBe(true);
+
+    const cleaned = cleanCurrentTuberDefects(stripped.state);
+    expect(cleaned.state.currentTuber.sides.front.defectDepth.every((v) => v === 0)).toBe(true);
+
+    const finished = completeCurrentDay(cleaned.state);
+    expect(finished.state.phase).toBe('day_complete');
+    expect(finished.events[0]?.type).toBe('DayCompleted');
   });
 });
