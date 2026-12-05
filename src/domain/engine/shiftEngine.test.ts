@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyBoardStroke,
+  flipCurrentTuber,
+  judgeCurrentTuber,
+  selectTool,
+  startDay,
+  type ShiftState,
+} from './shiftEngine';
+
+function peelTuberCompletely(state: ShiftState): ShiftState {
+  const { front, back } = state.currentTuber.sides;
+  front.dirtDepth.fill(0);
+  front.skinDepth.fill(0);
+  front.defectKind.fill(0);
+  front.defectDepth.fill(0);
+  back.dirtDepth.fill(0);
+  back.skinDepth.fill(0);
+  back.defectKind.fill(0);
+  back.defectDepth.fill(0);
+  return state;
+}
+
+describe('shiftEngine', () => {
+  it('gates tool selection by day directive and emits deterministic events', () => {
+    const day1Start = startDay(1, 100);
+    expect(day1Start.events[0]?.type).toBe('DayStarted');
+    expect(day1Start.state.activeTool).toBe('paring_knife');
+
+    const lockedSelect = selectTool(day1Start.state, 'bourgeois_peeler');
+    expect(lockedSelect.events).toEqual([]);
+    expect(lockedSelect.state.activeTool).toBe('paring_knife');
+
+    const day2Start = startDay(2, 100);
+    const unlockedSelect = selectTool(day2Start.state, 'bourgeois_peeler');
+    expect(unlockedSelect.events).toEqual([{ type: 'ToolSelected', tool: 'bourgeois_peeler' }]);
+    expect(unlockedSelect.state.activeTool).toBe('bourgeois_peeler');
+  });
+
+  it('tracks strokes and flips across front and back faces', () => {
+    const started = startDay(1, 42);
+    const stroked = applyBoardStroke(started.state, {
+      fromX: 0.3,
+      fromY: 0.5,
+      toX: 0.7,
+      toY: 0.5,
+      speedNormalized: 0.2,
+    });
+
+    const strokeEvent = stroked.events[0];
+    expect(stroked.state).not.toBe(started.state);
+    expect(strokeEvent?.type).toBe('StrokeApplied');
+    if (strokeEvent?.type === 'StrokeApplied') {
+      expect(strokeEvent.side).toBe('front');
+      expect(strokeEvent.result.cellsTouched).toBeGreaterThan(0);
+      expect(strokeEvent.summary.front.skinRemainingRatio).toBeLessThan(1);
+      expect(strokeEvent.summary.back.skinRemainingRatio).toBe(1);
+    }
+
+    const flipped = flipCurrentTuber(stroked.state);
+    expect(flipped.events).toEqual([{ type: 'TuberFlipped', activeSide: 'back' }]);
+    expect(flipped.state.currentTuber.activeSide).toBe('back');
+  });
+
+  it('prevents quota cheesing via false rejects and completes Day 1 when quota is legitimately met', () => {
+    let { state } = startDay(1, 50);
+
+    const cheeseAttempt = judgeCurrentTuber(state, 'chute');
+    state = cheeseAttempt.state;
+    expect(state.quotaCompleted).toBe(0);
+    expect(state.citationsIssued).toBe(1);
+    expect(state.penaltiesTotal).toBeGreaterThan(0);
+    expect(cheeseAttempt.events.some((e) => e.type === 'CitationIssued')).toBe(true);
+
+    let lastEvents = cheeseAttempt.events;
+    for (let i = 0; i < state.directive.quotaTarget; i += 1) {
+      peelTuberCompletely(state);
+      const result = judgeCurrentTuber(state, 'pot');
+      state = result.state;
+      lastEvents = result.events;
+    }
+
+    expect(state.phase).toBe('day_complete');
+    expect(state.quotaCompleted).toBe(state.directive.quotaTarget);
+    expect(lastEvents.some((e) => e.type === 'DayCompleted')).toBe(true);
+  });
+});
