@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-This repository is currently at **Milestone 1 Slice 3 (`feat/directives-and-citations`)**: Day 1–3 escalating directives, Babushka/Ministry grading and citations, and the deterministic `ShiftEngine` command/event loop are implemented in pure DOM-free `src/domain/`.
+This repository is currently at **Milestone 1 Slice 4 (`feat/cutting-board-canvas`)**: normal-shaded heightfield `ImageData` rendering, peeling ribbons/chips, code-drawn tool cursor, flip animation, coalesced pointer input, and live `shiftEngine` board controls are wired end-to-end.
 
 ## Architecture & Hard Boundaries
 
@@ -23,11 +23,12 @@ src/
     factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
   application/    # Session lifecycle, RU/EN localization, event routing
     i18n/         # Bilingual RU/EN strings and Intl.PluralRules formatting
-    session/      # Pure boot session state (no DOM or Preact imports)
+    session/      # Pure GameSession orchestrating ShiftState and localization (no DOM/Preact)
   presentation/   # Adapters subscribing to snapshots and DomainEvents
-    canvas/       # Tactile cutting board Canvas 2D renderer + pointer stroke handling
+    canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
+    input/        # Touch-safe Pointer Events + coalesced stroke adapter
     portraits/    # (Planned) Parametric code-synthesized inspector portraits and expressions
-    ui/           # Preact mobile-first HUD and directive memo
+    ui/           # Preact mobile-first HUD, directive memo, and manual Pot/Chute controls
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # (Planned) Web Audio playback for synthesized stems and procedural SFX
 tools/
