@@ -18,7 +18,7 @@ src/
     potato/       # Variety specs, two-sided heightfield/multi-layer buffers, seeded generator, metrics
     tools/        # Paring knife vs. Bourgeois Y-peeler stroke carving and flesh-waste model
     rules/        # Day 1–3 escalating directives, Pot vs. Chute grading, citation details
-    engine/       # Seeded PRNG, deterministic shift state machine (Commands -> DomainEvents)
+    engine/       # Seeded PRNG, deterministic shift state machine (Commands -> DomainEvents), dev helpers
     economy/      # (Planned) Shift ledger, upgrade/blueprint catalog
     factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
   application/    # Session lifecycle, RU/EN localization, event routing
@@ -29,7 +29,7 @@ src/
     canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
     input/        # Touch-safe Pointer Events + coalesced stroke adapter
     portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
-    ui/           # Preact HUD, DirectiveMemoDrawer, CitationSlip, DaySummaryModal, board controls
+    ui/           # Preact HUD, DirectiveMemoDrawer, CitationSlip, DaySummaryModal, DevToolbar, controls
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # Web Audio playback for synthesized Track #1 (.ogg/.m4a) and tactile SFX
 tools/
