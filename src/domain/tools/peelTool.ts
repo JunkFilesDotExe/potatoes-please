@@ -23,25 +23,25 @@ export interface ToolSpec {
 export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
   paring_knife: {
     id: 'paring_knife',
-    brushRadiusCells: 6.2,
+    brushRadiusCells: 4.8,
     baseCutPower: 22,
     speedCutMultiplier: 22,
-    fleshShaveBase: 2,
-    fleshShaveSpeedMultiplier: 8,
-    defectScoopBase: 18,
-    defectScoopSpeedMultiplier: 16,
+    fleshShaveBase: 3,
+    fleshShaveSpeedMultiplier: 9,
+    defectScoopBase: 22,
+    defectScoopSpeedMultiplier: 18,
     maxFleshCutDepthFromSurface: 255,
   },
   bourgeois_peeler: {
     id: 'bourgeois_peeler',
-    brushRadiusCells: 7.8,
+    brushRadiusCells: 10.5,
     baseCutPower: 26,
     speedCutMultiplier: 4,
-    fleshShaveBase: 2,
-    fleshShaveSpeedMultiplier: 2,
+    fleshShaveBase: 0,
+    fleshShaveSpeedMultiplier: 0,
     defectScoopBase: 0,
     defectScoopSpeedMultiplier: 0,
-    maxFleshCutDepthFromSurface: 6,
+    maxFleshCutDepthFromSurface: 0,
   },
 };
 
@@ -159,25 +159,28 @@ function carveCell(
     const availableFleshToCut = Math.max(0, currentHeight - minAllowedHeight);
 
     let fleshBudget = 0;
-    if (hadOuterLayer) {
-      // Stop cleanly at the skin/flesh boundary so peeling skin never punches craters;
-      // only reckless high-speed knife strokes nick 1-2 units past fresh skin.
-      if (spec.id === 'paring_knife' && speed >= 0.75 && budget > 0) {
-        fleshBudget = Math.min(2, Math.round(budget * 0.12));
-      }
-    } else {
-      const defectDepth = side.defectDepth[idx] ?? 0;
-      const defectKind = side.defectKind[idx] ?? DEFECT_KIND.None;
-      if (defectKind !== DEFECT_KIND.None && defectDepth > 0 && spec.defectScoopBase > 0) {
-        fleshBudget = Math.max(
-          1,
-          Math.round((spec.defectScoopBase + speed * spec.defectScoopSpeedMultiplier) * weight),
-        );
+    if (availableFleshToCut > 0) {
+      if (hadOuterLayer) {
+        // Careful skin-stripping strokes stop at the skin/flesh boundary;
+        // fast reckless slashes (speed >= 0.55) nick 2-6 units into fresh flesh.
+        if (spec.id === 'paring_knife' && speed >= 0.55 && budget > 0) {
+          const speedRatio = (speed - 0.55) / 0.45;
+          fleshBudget = Math.min(6, Math.max(2, Math.round((2 + speedRatio * 4) * weight)));
+        }
       } else {
-        fleshBudget = Math.max(
-          1,
-          Math.round((spec.fleshShaveBase + speed * spec.fleshShaveSpeedMultiplier) * weight),
-        );
+        const defectDepth = side.defectDepth[idx] ?? 0;
+        const defectKind = side.defectKind[idx] ?? DEFECT_KIND.None;
+        if (defectKind !== DEFECT_KIND.None && defectDepth > 0 && spec.defectScoopBase > 0) {
+          fleshBudget = Math.max(
+            1,
+            Math.round((spec.defectScoopBase + speed * spec.defectScoopSpeedMultiplier) * weight),
+          );
+        } else if (spec.fleshShaveBase > 0 || spec.fleshShaveSpeedMultiplier > 0) {
+          fleshBudget = Math.max(
+            1,
+            Math.round((spec.fleshShaveBase + speed * spec.fleshShaveSpeedMultiplier) * weight),
+          );
+        }
       }
     }
 
