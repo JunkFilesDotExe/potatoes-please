@@ -1,0 +1,124 @@
+import type { VarietyId } from '../../domain/potato/variety';
+
+interface DevToolbarProps {
+  readonly open: boolean;
+  readonly activeDay: number;
+  readonly activeVariety: VarietyId;
+  readonly onClose: () => void;
+  readonly onJumpDay: (day: number) => void;
+  readonly onSpawnVariety: (variety: VarietyId) => void;
+  readonly onStripSkin: () => void;
+  readonly onCleanSpots: () => void;
+  readonly onFinishDay: () => void;
+}
+
+const VARIETY_OPTIONS: readonly { readonly id: VarietyId; readonly label: string }[] = [
+  { id: 'young_yellow', label: 'Young Yellow' },
+  { id: 'russet', label: 'Russet' },
+  { id: 'red_import', label: 'Red Import' },
+  { id: 'sprouted', label: 'Sprouted' },
+  { id: 'green_contraband', label: 'Green Contraband' },
+];
+
+/**
+ * Collapsible developer/playtest control drawer (active only in DEV mode or ?dev=1).
+ */
+export function DevToolbar({
+  open,
+  activeDay,
+  activeVariety,
+  onClose,
+  onJumpDay,
+  onSpawnVariety,
+  onStripSkin,
+  onCleanSpots,
+  onFinishDay,
+}: DevToolbarProps) {
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <aside class="dev-panel" data-testid="dev-panel" aria-label="Developer tools">
+      <div class="dev-panel-header">
+        <span class="dev-panel-title">DEV / PLAYTEST TOOLS</span>
+        <button
+          type="button"
+          class="drawer-close-btn"
+          data-testid="dev-close"
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="dev-section">
+        <span class="dev-section-label">Jump Day</span>
+        <div class="dev-btn-row">
+          {[1, 2, 3].map((day) => (
+            <button
+              key={day}
+              type="button"
+              class={`dev-chip-btn${activeDay === day ? ' is-active' : ''}`}
+              data-testid={`dev-day-${String(day)}`}
+              onClick={() => {
+                onJumpDay(day);
+              }}
+            >
+              Day {day}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="dev-section">
+        <span class="dev-section-label">Spawn Variety</span>
+        <div class="dev-btn-row">
+          {VARIETY_OPTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              class={`dev-chip-btn${activeVariety === item.id ? ' is-active' : ''}`}
+              data-testid={`dev-variety-${item.id}`}
+              onClick={() => {
+                onSpawnVariety(item.id);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="dev-section">
+        <span class="dev-section-label">Board Shortcuts</span>
+        <div class="dev-btn-row">
+          <button
+            type="button"
+            class="dev-chip-btn"
+            data-testid="dev-strip-skin"
+            onClick={onStripSkin}
+          >
+            Strip Skin (Both Sides)
+          </button>
+          <button
+            type="button"
+            class="dev-chip-btn"
+            data-testid="dev-clean-spots"
+            onClick={onCleanSpots}
+          >
+            Clean All Spots
+          </button>
+          <button
+            type="button"
+            class="dev-chip-btn"
+            data-testid="dev-finish-day"
+            onClick={onFinishDay}
+          >
+            Finish Day
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { mapDomainEventsToAudioCues } from '../../application/audio/audioCues';
 import type { Locale } from '../../application/i18n/messages';
-import { createGameSession, type GameSnapshot } from '../../application/session/gameSession';
+import {
+  createGameSession,
+  type GameSnapshot,
+  type SessionActionResult,
+} from '../../application/session/gameSession';
 import type { DomainEvent } from '../../domain/engine/shiftEngine';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { createAudioEngine, type AudioEngine } from '../audio/audioEngine';
@@ -9,17 +13,21 @@ import { CuttingBoardCanvas } from '../canvas/CuttingBoardCanvas';
 import { InspectorPortrait } from '../portraits/InspectorPortrait';
 import { CitationSlip } from './CitationSlip';
 import { DaySummaryModal } from './DaySummaryModal';
+import { DeskHeader } from './DeskHeader';
+import { DevToolbar } from './DevToolbar';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 
 interface AppProps {
   readonly initialLocale: Locale;
+  readonly devMode?: boolean;
 }
 
-export function App({ initialLocale }: AppProps) {
+export function App({ initialLocale, devMode = false }: AppProps) {
   const [session] = useState(() => createGameSession(initialLocale));
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() => session.getSnapshot());
   const [tuberRevision, setTuberRevision] = useState(0);
   const [memoOpen, setMemoOpen] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
   const [citationDismissed, setCitationDismissed] = useState(false);
   const audioRef = useRef<AudioEngine | null>(null);
 
@@ -57,6 +65,22 @@ export function App({ initialLocale }: AppProps) {
     audioRef.current?.dispatchCues(mapDomainEventsToAudioCues(events));
   };
 
+  const applyAction = (
+    outcome: SessionActionResult,
+    options: { readonly bumpRevision?: boolean; readonly resetOverlays?: boolean } = {},
+  ): void => {
+    setSnapshot(outcome.snapshot);
+    if (options.bumpRevision ?? true) {
+      setTuberRevision((prev) => prev + 1);
+    }
+    if (options.resetOverlays) {
+      setCitationDismissed(false);
+      setMemoOpen(false);
+      setDevOpen(false);
+    }
+    emitAudio(outcome.events);
+  };
+
   const { text, shift, tuberSummary } = snapshot;
   const skinPct = Math.round(tuberSummary.skinRemainingRatio * 100);
   const wastePct = Math.round(tuberSummary.fleshWasteRatio * 100);
@@ -76,68 +100,30 @@ export function App({ initialLocale }: AppProps) {
 
   return (
     <main class="desk-shell">
-      <header class="desk-header">
-        <div class="header-top-row">
-          <div class="brand-block">
-            <h1 class="brand-title" data-testid="app-title">
-              {text.appTitle}
-            </h1>
-            <p class="brand-subtitle">{text.terminalSubtitle}</p>
-          </div>
-
-          <div class="header-controls">
-            <span class="day-pill" data-testid="quota-pill">
-              {text.dayLabel} {shift.dayNumber} · {shift.quotaCompleted}/{shift.directive.quotaTarget}
-            </span>
-            <button
-              type="button"
-              class="lang-toggle"
-              data-testid="lang-toggle"
-              aria-label={text.switchLanguageAria}
-              onClick={() => {
-                setSnapshot(session.toggleLocale());
-              }}
-            >
-              {text.toggleButtonText}
-            </button>
-          </div>
-        </div>
-
-        <div class="audio-controls-row">
-          <button
-            type="button"
-            class={`mute-toggle${snapshot.muted ? ' is-muted' : ''}`}
-            data-testid="mute-toggle"
-            aria-pressed={snapshot.muted}
-            aria-label={snapshot.muted ? text.muteAriaOff : text.muteAriaOn}
-            onClick={() => {
-              audioRef.current?.unlock();
-              setSnapshot(session.toggleMute());
-            }}
-          >
-            {snapshot.muted ? text.soundOffLabel : text.soundOnLabel}
-          </button>
-
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={Math.round(snapshot.volume * 100)}
-            class="volume-slider"
-            data-testid="volume-slider"
-            aria-label={text.volumeLabel}
-            onInput={(event) => {
-              audioRef.current?.unlock();
-              const nextPct = Number(event.currentTarget.value);
-              setSnapshot(session.setVolume(nextPct / 100));
-            }}
-          />
-
-          <span class="volume-pct" data-testid="volume-pct">
-            {Math.round(snapshot.volume * 100)}%
-          </span>
-        </div>
-      </header>
+      <DeskHeader
+        text={text}
+        dayNumber={shift.dayNumber}
+        quotaCompleted={shift.quotaCompleted}
+        quotaTarget={shift.directive.quotaTarget}
+        muted={snapshot.muted}
+        volume={snapshot.volume}
+        devMode={devMode}
+        devOpen={devOpen}
+        onToggleMute={() => {
+          audioRef.current?.unlock();
+          setSnapshot(session.toggleMute());
+        }}
+        onChangeVolume={(nextVolume) => {
+          audioRef.current?.unlock();
+          setSnapshot(session.setVolume(nextVolume));
+        }}
+        onToggleLocale={() => {
+          setSnapshot(session.toggleLocale());
+        }}
+        onToggleDev={() => {
+          setDevOpen((prev) => !prev);
+        }}
+      />
 
       <section class="inspector-strip" aria-label={text.memoHeading}>
         <InspectorPortrait
@@ -196,7 +182,7 @@ export function App({ initialLocale }: AppProps) {
           activeTool={shift.activeTool}
           sideLabel={text.sideNames[shift.currentTuber.activeSide]}
           hintText={text.boardHint}
-          disabled={shift.phase !== 'active' || memoOpen}
+          disabled={shift.phase !== 'active' || memoOpen || devOpen}
           onStrokeSegment={(sample) => {
             const outcome = session.applyStroke(
               sample.fromX,
@@ -233,24 +219,41 @@ export function App({ initialLocale }: AppProps) {
           }}
         />
 
+        {devMode ? (
+          <DevToolbar
+            open={devOpen}
+            activeDay={shift.dayNumber}
+            activeVariety={shift.currentTuber.variety}
+            onClose={() => {
+              setDevOpen(false);
+            }}
+            onJumpDay={(day) => {
+              applyAction(session.jumpToDay(day), { resetOverlays: true });
+            }}
+            onSpawnVariety={(variety) => {
+              applyAction(session.spawnVariety(variety));
+              setCitationDismissed(false);
+            }}
+            onStripSkin={() => {
+              applyAction(session.stripSkin());
+            }}
+            onCleanSpots={() => {
+              applyAction(session.cleanSpots());
+            }}
+            onFinishDay={() => {
+              applyAction(session.finishDay(), { bumpRevision: false, resetOverlays: true });
+            }}
+          />
+        ) : null}
+
         <DaySummaryModal
           shift={shift}
           text={text}
           onNextDay={() => {
-            const outcome = session.startNextDay();
-            setSnapshot(outcome.snapshot);
-            setTuberRevision((prev) => prev + 1);
-            setCitationDismissed(false);
-            setMemoOpen(false);
-            emitAudio(outcome.events);
+            applyAction(session.startNextDay(), { resetOverlays: true });
           }}
           onRestart={() => {
-            const outcome = session.restartShiftOne();
-            setSnapshot(outcome.snapshot);
-            setTuberRevision((prev) => prev + 1);
-            setCitationDismissed(false);
-            setMemoOpen(false);
-            emitAudio(outcome.events);
+            applyAction(session.restartShiftOne(), { resetOverlays: true });
           }}
         />
       </div>
@@ -288,11 +291,8 @@ export function App({ initialLocale }: AppProps) {
           data-testid="chute-btn"
           disabled={shift.phase !== 'active'}
           onClick={() => {
-            const outcome = session.judgeTuber('chute');
-            setSnapshot(outcome.snapshot);
-            setTuberRevision((prev) => prev + 1);
+            applyAction(session.judgeTuber('chute'));
             setCitationDismissed(false);
-            emitAudio(outcome.events);
           }}
         >
           {text.chuteButton}
@@ -304,11 +304,8 @@ export function App({ initialLocale }: AppProps) {
           data-testid="pot-btn"
           disabled={shift.phase !== 'active'}
           onClick={() => {
-            const outcome = session.judgeTuber('pot');
-            setSnapshot(outcome.snapshot);
-            setTuberRevision((prev) => prev + 1);
+            applyAction(session.judgeTuber('pot'));
             setCitationDismissed(false);
-            emitAudio(outcome.events);
           }}
         >
           {text.potButton}

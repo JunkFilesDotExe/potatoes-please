@@ -605,3 +605,87 @@ body,
   background: #345c2a;
   border-color: #6ea85b;
 }
+
+.dev-toggle-btn {
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 4px 7px;
+  border-radius: 5px;
+  border: 1px solid #6b8e9b;
+  background: #233238;
+  color: #cfe8f3;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.dev-toggle-btn.is-open {
+  background: #385966;
+  border-color: #9ed0e4;
+}
+
+.dev-panel {
+  position: absolute;
+  inset: 8px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #587885;
+  background: rgba(20, 27, 31, 0.95);
+  color: #e6f2f7;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58);
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dev-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dev-panel-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #9ad1e6;
+}
+
+.dev-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dev-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #a9bec8;
+}
+
+.dev-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dev-chip-btn {
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid #4d6773;
+  background: #28363d;
+  color: #e6f2f7;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.dev-chip-btn.is-active {
+  background: #3b6375;
+  border-color: #9ad1e6;
+}
