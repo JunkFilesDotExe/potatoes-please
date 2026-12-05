@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-This repository is currently at **Milestone 1 Slice 2 (`feat/potato-heightfield`)**: the unified two-sided potato heightfield/multi-layer model and Knife vs. Bourgeois Peeler stroke physics are implemented in pure DOM-free `src/domain/`, alongside the strict TypeScript/ESLint/Vite/Vitest/Preact boot shell.
+This repository is currently at **Milestone 1 Slice 3 (`feat/directives-and-citations`)**: Day 1–3 escalating directives, Babushka/Ministry grading and citations, and the deterministic `ShiftEngine` command/event loop are implemented in pure DOM-free `src/domain/`.
 
 ## Architecture & Hard Boundaries
 
@@ -17,8 +17,8 @@ src/
   domain/         # Pure deterministic game simulation (ZERO DOM, Canvas, Preact, or Audio)
     potato/       # Variety specs, two-sided heightfield/multi-layer buffers, seeded generator, metrics
     tools/        # Paring knife vs. Bourgeois Y-peeler stroke carving and flesh-waste model
-    engine/       # Seeded PRNG & shift preview (planned: fixed-timestep loop, Commands -> Events)
-    rules/        # (Planned) Daily directives, grading engine, citations
+    rules/        # Day 1–3 escalating directives, Pot vs. Chute grading, citation details
+    engine/       # Seeded PRNG, deterministic shift state machine (Commands -> DomainEvents)
     economy/      # (Planned) Shift ledger, upgrade/blueprint catalog
     factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
   application/    # Session lifecycle, RU/EN localization, event routing
