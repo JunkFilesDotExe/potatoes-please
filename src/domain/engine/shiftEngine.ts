@@ -1,6 +1,5 @@
 import { BASE_LOADOUT, type ShiftLoadout } from '../economy/loadout';
 import { flipTuber, type TuberSide, type TuberState } from '../potato/tuberBuffer';
-import { generateTuber } from '../potato/tuberGenerator';
 import { summarizeTuber, type TuberSummary } from '../potato/tuberMetrics';
 import type { VarietyId } from '../potato/variety';
 import { getDayDirective, type DirectiveSet, type InspectorMood } from '../rules/directives';
@@ -16,7 +15,7 @@ import {
   type ToolId,
   type ToolStroke,
 } from '../tools/peelTool';
-import { createSeededRng, nextSeededInt } from './prng';
+import { spawnNextTuber } from './tuberSpawner';
 
 export type ShiftPhase = 'active' | 'day_complete';
 
@@ -87,19 +86,6 @@ export interface ShiftState {
 export interface ShiftCommandResult {
   readonly state: ShiftState;
   readonly events: readonly DomainEvent[];
-}
-
-function spawnNextTuber(
-  seed: number,
-  dayNumber: number,
-  tuberIndex: number,
-  directive: DirectiveSet,
-): TuberState {
-  const tuberSeed = seed + dayNumber * 1009 + tuberIndex * 131;
-  const rng = createSeededRng(tuberSeed);
-  const poolIndex = nextSeededInt(rng, 0, directive.varietyPool.length);
-  const variety = directive.varietyPool[poolIndex] ?? 'russet';
-  return generateTuber(variety, tuberSeed);
 }
 
 function listAvailableTools(directive: DirectiveSet, loadout: ShiftLoadout): readonly ToolId[] {

@@ -1,19 +1,19 @@
 import { DEFECT_KIND } from '../potato/tuberBuffer';
-import { generateTuber } from '../potato/tuberGenerator';
 import type { VarietyId } from '../potato/variety';
 import type { ShiftCommandResult, ShiftState } from './shiftEngine';
+import { spawnTuberOfVariety, tuberSeedFor } from './tuberSpawner';
 
 /**
  * Spawns a fresh tuber of a specific variety for dev/QA testing.
  */
 export function spawnVarietyInShift(state: ShiftState, variety: VarietyId): ShiftCommandResult {
   const nextIndex = state.tuberIndex + 1;
-  const tuberSeed = state.seed + state.dayNumber * 1009 + nextIndex * 131;
+  const tuberSeed = tuberSeedFor(state.seed, state.dayNumber, nextIndex);
   return {
     state: {
       ...state,
       phase: 'active',
-      currentTuber: generateTuber(variety, tuberSeed),
+      currentTuber: spawnTuberOfVariety(variety, tuberSeed),
       tuberIndex: nextIndex,
     },
     events: [],
