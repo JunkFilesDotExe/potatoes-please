@@ -767,8 +767,15 @@ body,
 }
 
 .blueprint-price {
+  display: grid;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.blueprint-upkeep {
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: rgba(238, 246, 255, 0.72);
 }
 
 .blueprint-requisition {

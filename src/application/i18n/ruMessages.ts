@@ -99,6 +99,7 @@ export const RU_MESSAGES: LocalizedText = {
     notEnough: 'Не хватает средств',
     onePerEvening: 'Одна заявка за вечер',
     issuedMark: 'ВЫДАНО',
+    upkeep: (amount) => `Обслуживание ${formatCredits('ru', amount)} в день`,
     skip: (nextDay) => `Ничего не брать, начать день ${String(nextDay)}`,
     kitHeading: 'Ваше снаряжение',
   },

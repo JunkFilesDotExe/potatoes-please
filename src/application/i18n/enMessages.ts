@@ -99,6 +99,7 @@ export const EN_MESSAGES: LocalizedText = {
     notEnough: 'Not enough on the books',
     onePerEvening: 'One per evening',
     issuedMark: 'ISSUED',
+    upkeep: (amount) => `Upkeep ${formatCredits('en', amount)} a day`,
     skip: (nextDay) => `Take nothing, start Day ${String(nextDay)}`,
     kitHeading: 'Your Kit',
   },
