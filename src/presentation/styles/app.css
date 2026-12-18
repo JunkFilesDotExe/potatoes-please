@@ -231,6 +231,8 @@ body,
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  /* iOS shows its own long-press callout instead of a context menu. */
+  -webkit-touch-callout: none;
   cursor: none;
 }
 
@@ -777,10 +779,6 @@ body,
   animation: carry-ring-fill 260ms ease-out 160ms forwards;
 }
 
-.carry-ring[hidden] {
-  display: none;
-}
-
 @keyframes carry-ring-fill {
   from {
     opacity: 0;
@@ -830,7 +828,8 @@ body,
   .clipboard-tab:hover,
   .clipboard-tab.is-open,
   .board-knob,
-  .drop-zone {
+  .drop-zone,
+  .action-btn {
     transition: none;
   }
 }

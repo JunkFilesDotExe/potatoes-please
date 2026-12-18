@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
-/** How long the accepted stamp stays on the pot. */
-const ACCEPTED_STAMP_MS = 1600;
+/** How long the accepted stamp stays on the pot; matches the `stamp-in` animation in app.css. */
+const ACCEPTED_STAMP_MS = 1900;
 
 export interface AcceptedStamp {
   readonly label: string | null;

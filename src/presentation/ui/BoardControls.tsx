@@ -5,6 +5,8 @@ import type { ToolId } from '../../domain/tools/peelTool';
 interface BoardControlsProps {
   readonly text: LocalizedText;
   readonly disabled: boolean;
+  /** A potato is being carried: the knobs stay as they are but do nothing until it is put down. */
+  readonly inHand: boolean;
   readonly side: TuberSide;
   readonly activeTool: ToolId;
   /** The tool swap only appears once there is a second tool to swap to. */
@@ -74,6 +76,7 @@ function FlipIcon() {
 export function BoardControls({
   text,
   disabled,
+  inHand,
   side,
   activeTool,
   peelerUnlocked,
@@ -91,7 +94,11 @@ export function BoardControls({
           disabled={disabled}
           aria-label={`${text.toolNames[activeTool]}. ${text.swapToolAria(text.toolNames[nextTool])}`}
           title={text.toolNames[activeTool]}
-          onClick={onToggleTool}
+          onClick={() => {
+            if (!inHand) {
+              onToggleTool();
+            }
+          }}
         >
           {activeTool === 'paring_knife' ? <KnifeIcon /> : <PeelerIcon />}
           <span class="knob-caption">{text.toolNames[activeTool]}</span>
@@ -105,7 +112,11 @@ export function BoardControls({
         data-side={side}
         disabled={disabled}
         aria-label={`${text.flipButton} (${text.sideNames[side]})`}
-        onClick={onFlip}
+        onClick={() => {
+          if (!inHand) {
+            onFlip();
+          }
+        }}
       >
         <FlipIcon />
         <span class="knob-caption" data-testid="side-badge">

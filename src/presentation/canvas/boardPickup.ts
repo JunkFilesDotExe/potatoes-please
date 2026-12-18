@@ -52,7 +52,12 @@ export function placeAtClientPoint(
 
 /** A short buzz on lift, where the device supports it. */
 export function buzzOnLift(): void {
-  if ('vibrate' in navigator) {
+  // Browsers refuse (and log) vibration before the page has had a real tap.
+  if (
+    'vibrate' in navigator &&
+    'userActivation' in navigator &&
+    navigator.userActivation.hasBeenActive
+  ) {
     navigator.vibrate(10);
   }
 }
@@ -72,11 +77,11 @@ export function showAtClientPoint(
 /** Draws the lifted potato into its overlay canvas at the given CSS size; false if it can't. */
 export function paintCarriedTuber(
   ghost: HTMLCanvasElement,
-  source: HTMLCanvasElement,
+  source: HTMLCanvasElement | null,
   sizePx: number,
 ): boolean {
   const context = ghost.getContext('2d');
-  if (context === null) {
+  if (context === null || source === null) {
     return false;
   }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);

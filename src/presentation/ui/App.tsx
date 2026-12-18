@@ -195,7 +195,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
 
         <BoardControls
           text={text}
-          disabled={deskBusy || carrying}
+          disabled={deskBusy}
+          inHand={carrying}
           side={shift.currentTuber.activeSide}
           activeTool={shift.activeTool}
           peelerUnlocked={peelerUnlocked}

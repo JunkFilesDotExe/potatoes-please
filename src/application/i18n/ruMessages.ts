@@ -135,6 +135,13 @@ export const RU_MESSAGES: LocalizedText = {
     buried_eyes: 'Вырезай все глазки и порчу. Позеленевшие клубни отправляй в брак.',
     strict_audit: 'Никаких глазков и зелёного брака — и не срезай лишнюю мякоть сверх нормы.',
   },
+  varietyNames: {
+    young_yellow: 'Молодая жёлтая',
+    russet: 'Столовый клубень',
+    red_import: 'Красный импорт',
+    sprouted: 'Погребной проросший',
+    green_contraband: 'Зелёный (соланин)',
+  },
   formatTubers: (count) => formatTuberCount('ru', count),
   formatCitations: (count) => formatCitationCount('ru', count),
   formatCredits: (amount) => formatCredits('ru', amount),

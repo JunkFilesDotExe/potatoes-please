@@ -135,6 +135,13 @@ export const EN_MESSAGES: LocalizedText = {
     buried_eyes: 'Dig out all dark eyes and bruises. Send green tubers to the reject chute.',
     strict_audit: 'Zero eyes, zero green contraband, and keep wasted flesh under the cap.',
   },
+  varietyNames: {
+    young_yellow: 'Young Yellow',
+    russet: 'Common Russet',
+    red_import: 'Red Import',
+    sprouted: 'Cellar Sprouter',
+    green_contraband: 'Green Contraband',
+  },
   formatTubers: (count) => formatTuberCount('en', count),
   formatCitations: (count) => formatCitationCount('en', count),
   formatCredits: (amount) => formatCredits('en', amount),

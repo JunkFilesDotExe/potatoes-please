@@ -253,11 +253,8 @@ export function CuttingBoardCanvas({
       onCarryDisarm: hideCarryRing,
       onCarryStart: (clientX, clientY) => {
         const ghost = carryCanvasRef.current;
-        const size = computeTuberViewport(cssWidth, cssHeight).tuberSizePx * CARRY_SCALE;
-        if (ghost === null || cachedTuberCanvas === null) {
-          return false;
-        }
-        if (!paintCarriedTuber(ghost, cachedTuberCanvas, size)) {
+        const sizePx = computeTuberViewport(cssWidth, cssHeight).tuberSizePx * CARRY_SCALE;
+        if (ghost === null || !paintCarriedTuber(ghost, cachedTuberCanvas, sizePx)) {
           return false;
         }
         showAtClientPoint(ghost, clientX, clientY);
@@ -269,8 +266,9 @@ export function CuttingBoardCanvas({
         return true;
       },
       onCarryMove: (clientX, clientY) => {
+        const inHand = carriedSeedRef.current === latestPropsRef.current.tuber.seed;
         placeAtClientPoint(carryCanvasRef.current, clientX, clientY);
-        latestPropsRef.current.onCarryHover(dropZoneAt(clientX, clientY));
+        latestPropsRef.current.onCarryHover(inHand ? dropZoneAt(clientX, clientY) : null);
       },
       onCarryEnd: (clientX, clientY) => {
         const { tuber: boardTuber, disabled: deskBusy } = latestPropsRef.current;
