@@ -48,7 +48,9 @@ export function closeDayBooks(
 ): { readonly ledger: DayLedger; readonly career: CareerState } {
   const ministryDay = result.inspector === 'ministry';
   const spotlessBonus =
-    result.citationsIssued === 0 ? result.payPerCleanTuber * SPOTLESS_BONUS_TUBERS : 0;
+    result.citationsIssued === 0 && result.grossPay > 0
+      ? result.payPerCleanTuber * SPOTLESS_BONUS_TUBERS
+      : 0;
   const bunkUpkeep = ministryDay ? BUNK_UPKEEP : 0;
   const machineUpkeep = ministryDay
     ? career.blueprints.reduce((sum, id) => sum + BLUEPRINTS[id].dailyUpkeep, 0)

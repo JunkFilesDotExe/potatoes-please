@@ -46,6 +46,14 @@ describe('career books', () => {
     expect(ledger.bunkUpkeep).toBe(0);
   });
 
+  it('pays no spotless bonus for a day with nothing judged', () => {
+    const { ledger } = closeDayBooks(
+      { ...ministryDay, grossPay: 0, citationsIssued: 0 },
+      NEW_CAREER,
+    );
+    expect(ledger.spotlessBonus).toBe(0);
+  });
+
   it('lets upkeep push the balance below zero', () => {
     const { career } = closeDayBooks(
       { ...ministryDay, grossPay: 0, fines: 30 },
