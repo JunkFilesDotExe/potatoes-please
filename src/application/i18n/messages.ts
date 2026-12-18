@@ -69,6 +69,26 @@ export interface LocalizedText {
   readonly blueprints: Readonly<
     Record<BlueprintId, { readonly name: string; readonly effect: string; readonly flavor: string }>
   >;
+  /** The production line on a line shift: the clock, the machines and the jam crank. */
+  readonly line: {
+    readonly stripLabel: string;
+    /** Spoken with the canteen clock, given the time the shift ends. */
+    readonly clockLabel: (endsAt: string) => string;
+    readonly sack: string;
+    readonly desk: string;
+    readonly idle: string;
+    readonly working: string;
+    readonly blocked: string;
+    readonly jammed: string;
+    readonly tapToClear: string;
+    readonly deskQueue: (count: number) => string;
+    readonly waitingForBelt: string;
+    /** A machine's wrong call, given what it cost the player. */
+    readonly lineFine: (amount: number) => string;
+    readonly crankTitle: string;
+    readonly crankHint: string;
+    readonly crankButton: (turned: number, total: number) => string;
+  };
   readonly flipButton: string;
   readonly potButton: string;
   readonly chuteButton: string;

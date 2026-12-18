@@ -20,9 +20,12 @@ import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
 import { EveningOverlay } from './EveningOverlay';
+import { JamCrank, jammedStation } from './JamCrank';
+import { LineStrip } from './LineStrip';
 import { SettingsGear } from './SettingsGear';
 import { useAcceptedStamp } from './useAcceptedStamp';
 import { useDeskAudio } from './useDeskAudio';
+import { useLineClock } from './useLineClock';
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -40,6 +43,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const [carrying, setCarrying] = useState(false);
   const [conscriptionStage, setConscriptionStage] = useState<ConscriptionStage | null>(null);
   const [shaking, setShaking] = useState(false);
+  const [jamNode, setJamNode] = useState<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [accepted, stampAccepted] = useAcceptedStamp();
   const audio = useDeskAudio(session, snapshot.muted, snapshot.volume);
@@ -62,6 +66,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     if (options.resetOverlays) {
       setMemoOpen(false);
       setDevOpen(false);
+      setJamNode(null);
     }
     if (options.refocusDesk) {
       headingRef.current?.focus({ preventScroll: true });
@@ -71,7 +76,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
 
   const { text, shift, tuberSummary } = snapshot;
   const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
-  const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
+  const jamKind = jammedStation(shift, jamNode);
+  const deskBusy =
+    shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || jamKind !== null;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
   const counterQuip =
     !conscription || conscriptionStage === null || conscriptionStage === 'pause'
@@ -82,7 +89,18 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const untouched = tuberSummary.skinRemainingRatio >= 0.999 && tuberSummary.fleshWasteRatio === 0;
   const firstPotato =
     shift.dayNumber === 1 && shift.quotaCompleted === 0 && shift.lastJudgment === null;
-  const hintText = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
+  const handHint = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
+  const hintText =
+    shift.phase === 'active' && shift.deskEmpty ? text.line.waitingForBelt : handHint;
+
+  useLineClock(
+    shift.phase === 'active' && shift.directive.shiftSeconds !== null && !memoOpen && !devOpen,
+    (seconds) => {
+      const outcome = session.tick(seconds);
+      const bumpRevision = outcome.events.some((event) => event.type === 'TuberArrived');
+      applyAction(outcome, { bumpRevision });
+    },
+  );
 
   const toggleTool = (): void => {
     const nextTool: ToolId =
@@ -142,11 +160,18 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         />
       </CounterStrip>
 
+      <LineStrip
+        text={text}
+        shift={shift}
+        disabled={memoOpen || devOpen || carrying}
+        onOpenJam={setJamNode}
+      />
+
       <div class="board-wrapper">
         <CuttingBoardCanvas
           tuber={shift.currentTuber}
           tuberRevision={tuberRevision}
-          tuberVisible={shift.phase === 'active'}
+          tuberVisible={shift.phase === 'active' && !shift.deskEmpty}
           surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
           lampLit={shift.loadout.inspectionLamp}
           activeTool={shift.activeTool}
@@ -236,6 +261,21 @@ export function App({ initialLocale, devMode = false }: AppProps) {
               setDevOpen(false);
             }}
             onAction={applyAction}
+          />
+        ) : null}
+
+        {jamNode !== null && jamKind !== null ? (
+          <JamCrank
+            text={text}
+            kind={jamKind}
+            onCues={audio.play}
+            onCleared={() => {
+              applyAction(session.clearJam(jamNode), { bumpRevision: false });
+              setJamNode(null);
+            }}
+            onClose={() => {
+              setJamNode(null);
+            }}
           />
         ) : null}
 
