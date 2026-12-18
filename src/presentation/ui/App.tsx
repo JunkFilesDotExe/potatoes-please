@@ -7,20 +7,19 @@ import {
 } from '../../application/session/gameSession';
 import { isConscriptionAfter } from '../../domain/rules/directives';
 import type { ToolId } from '../../domain/tools/peelTool';
-import { prefersReducedMotion } from '../canvas/boardPickup';
 import { CuttingBoardCanvas, type DropZoneId } from '../canvas/CuttingBoardCanvas';
 import { BoardControls } from './BoardControls';
 import { CitationSlip } from './CitationSlip';
 import { ClipboardTab } from './ClipboardTab';
-import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
+import type { ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
-import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
-import { hasFocusInEveningOverlay, type DeskActionOptions } from './deskAction';
+import type { DeskActionOptions } from './deskAction';
 import { DevToolbar } from './DevToolbar';
 import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
+import { EveningOverlay } from './EveningOverlay';
 import { SettingsGear } from './SettingsGear';
 import { useAcceptedStamp } from './useAcceptedStamp';
 import { useDeskAudio } from './useDeskAudio';
@@ -240,44 +239,19 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           />
         ) : null}
 
-        {conscription ? (
-          <ConscriptionScene
-            text={text}
-            onCues={audio.play}
-            onSlam={() => {
-              if (!prefersReducedMotion()) {
-                setShaking(true);
-              }
+        {shift.phase === 'day_complete' ? (
+          <EveningOverlay
+            session={session}
+            snapshot={snapshot}
+            audio={audio}
+            conscription={conscription}
+            onShake={() => {
+              setShaking(true);
             }}
             onStageChange={setConscriptionStage}
-            onReport={(hadFocus) => {
-              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk: hadFocus });
-            }}
+            onAction={applyAction}
           />
-        ) : (
-          <DaySummaryModal
-            key={shift.dayNumber}
-            shift={shift}
-            evening={snapshot.evening}
-            career={snapshot.career}
-            text={text}
-            onRequisition={(blueprint) => {
-              const outcome = session.requisition(blueprint);
-              if (outcome.snapshot.career !== snapshot.career) {
-                audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
-              }
-              applyAction(outcome, { bumpRevision: false });
-            }}
-            onNextDay={() => {
-              const refocusDesk = hasFocusInEveningOverlay();
-              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk });
-            }}
-            onRestart={() => {
-              const refocusDesk = hasFocusInEveningOverlay();
-              applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk });
-            }}
-          />
-        )}
+        ) : null}
       </div>
 
       <DropZones
