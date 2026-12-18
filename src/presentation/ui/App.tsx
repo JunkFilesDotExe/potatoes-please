@@ -219,7 +219,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           open={memoOpen}
           directive={shift.directive}
           peelerUnlocked={peelerUnlocked}
-          kit={snapshot.career.blueprints}
+          kit={shift.directive.inspector === 'ministry' ? snapshot.career.blueprints : []}
           text={text}
           onClose={() => {
             setMemoOpen(false);
