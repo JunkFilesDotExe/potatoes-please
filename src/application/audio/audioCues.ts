@@ -1,4 +1,5 @@
 import type { DomainEvent } from '../../domain/engine/shiftEngine';
+import type { InspectorKind } from '../../domain/rules/directives';
 
 export type SfxId =
   | 'peel_scrape'
@@ -9,9 +10,11 @@ export type SfxId =
   | 'chute_clank'
   | 'citation_stamp'
   | 'shift_pass'
-  | 'day_complete';
+  | 'day_complete'
+  | 'door_knock'
+  | 'draft_slam';
 
-export type MusicTrackId = 'track1_main_shift';
+export type MusicTrackId = 'track1_main_shift' | 'track2_ministry';
 
 export type AudioCueCommand =
   | {
@@ -21,9 +24,25 @@ export type AudioCueCommand =
     }
   | {
       readonly kind: 'music';
+      readonly action: 'ensure_playing';
       readonly track: MusicTrackId;
-      readonly action: 'ensure_playing' | 'duck_brief';
+    }
+  | {
+      readonly kind: 'music';
+      readonly action: 'duck_brief' | 'hard_cut' | 'drop_into_ministry';
     };
+
+const MUSIC_BY_INSPECTOR: Readonly<Record<InspectorKind, MusicTrackId>> = {
+  babushka: 'track1_main_shift',
+  ministry: 'track2_ministry',
+};
+
+/**
+ * Builds the cue that keeps the day's music playing: Babushka's kitchen theme or the Ministry loop.
+ */
+export function createDayMusicCue(inspector: InspectorKind): AudioCueCommand {
+  return { kind: 'music', action: 'ensure_playing', track: MUSIC_BY_INSPECTOR[inspector] };
+}
 
 /**
  * Maps deterministic domain events into abstract audio cues without touching Web Audio or DOM.
@@ -37,7 +56,7 @@ export function mapDomainEventsToAudioCues(
   for (const event of events) {
     switch (event.type) {
       case 'DayStarted': {
-        cues.push({ kind: 'music', track: 'track1_main_shift', action: 'ensure_playing' });
+        cues.push(createDayMusicCue(event.directive.inspector));
         break;
       }
       case 'StrokeApplied': {
@@ -76,7 +95,7 @@ export function mapDomainEventsToAudioCues(
       }
       case 'DayCompleted': {
         cues.push({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });
-        cues.push({ kind: 'music', track: 'track1_main_shift', action: 'duck_brief' });
+        cues.push({ kind: 'music', action: 'duck_brief' });
         break;
       }
       case 'ToolSelected': {

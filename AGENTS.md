@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-This repository is currently at **Milestone 1 Complete (`feat/audio-track-1`)**: playable RU/EN Day 1–3 manual peeling, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, code-synthesized Track #1 + tactile SFX (`public/audio/`), and `tools/audio/` synthesis pipeline are implemented.
+Implemented so far: playable RU/EN Day 1–3 manual peeling, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline: the warm kitchen theme for Babushka's day, the Ministry loop played on Ministry days, and assets plus engine support for the conscription transition (knock and slam effects, the one-shot draft drop stem); that scene is not wired into play yet.
 
 ## Architecture & Hard Boundaries
 
@@ -31,7 +31,7 @@ src/
     portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
     ui/           # Preact HUD, DirectiveMemoDrawer, CitationSlip, DaySummaryModal, DevToolbar, controls
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
-    audio/        # Web Audio playback for synthesized Track #1 (.ogg/.m4a) and tactile SFX
+    audio/        # Web Audio playback: sample-accurate music loops, hard cut, drop-to-loop handoff, tactile SFX
 tools/
   audio/          # Code-as-composition Python synthesis & OGG/M4A export pipeline
   qa/             # (Planned) Headless browser visual & touch verification scripts
@@ -81,7 +81,8 @@ Run every applicable check after the final edit on a branch (never report a chec
   - Test mobile (`390×844`, touch enabled) and desktop viewports with zero console errors, zero uncaught exceptions, and zero unintended page overflow.
   - Exercise live RU/EN switching, canvas peeling/carving strokes, flipping, and manual Pot/Chute grading.
   - Inspect captured screenshots for visual clarity, contrast, and clipping; when running in an agentic environment that supports subagents, prefer delegating screenshot inspection to a separate QA subagent so raw images do not bloat main working context.
-- **Audio checks:** Listen to rendered `.wav`/`.ogg` outputs directly when native audio inspection is available, verifying mix balance, groove, timbre, and seamless loop seams before exporting final tracks.
+- **Audio checks:** Rebuild assets with `python tools/audio/export_assets.py --out-dir public/audio --wav-dir <scratch>` (needs `numpy`, `scipy`, `soundfile` and `ffmpeg`), then run `python tools/audio/test_seams.py --wav-dir <scratch> --asset-dir public/audio` to verify loop seams on the renders, decoded headroom, decoded alignment and loop seams of the encoded music, the slam-plus-drop mix and SFX loudness order. Rendering is deterministic, so unchanged scripts reproduce identical WAVs. Listen to rendered `.wav`/`.ogg` outputs directly when native audio inspection is available, verifying mix balance, groove, timbre, and seams before exporting final tracks.
+- **Engine constants:** the sample rate and loop end samples in `src/presentation/audio/audioEngine.ts` must match the track scripts' `SR`, `LOOP_END_SAMPLE` and `DROP_END_SAMPLE`; `test_seams.py` reads them from the engine and fails on drift, and takes the mix gains from there too.
 
 ## Maintaining This File
 
