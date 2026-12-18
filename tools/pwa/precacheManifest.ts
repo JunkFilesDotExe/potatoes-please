@@ -7,7 +7,10 @@ export interface BuiltFile {
 }
 
 export interface PrecacheManifest {
-  /** Everything the game needs to open; navigations are answered with the cached page. */
+  /**
+   * Everything the game needs to open. The page is listed as `./`, the scope itself, because
+   * hosts with tidy URLs redirect `index.html` there and a redirected page can't answer a visit.
+   */
   readonly shell: readonly string[];
   readonly audio: readonly string[];
   /** Changes whenever any shell file changes, so a new build gets a fresh cache. */
@@ -43,7 +46,7 @@ export function planPrecache(files: readonly BuiltFile[]): PrecacheManifest {
   const audio = kept.filter((file) => file.path.startsWith('audio/'));
   const shell = kept.filter((file) => !file.path.startsWith('audio/'));
   return {
-    shell: shell.map((file) => file.path),
+    shell: shell.map((file) => (file.path === 'index.html' ? './' : file.path)),
     audio: audio.map((file) => file.path),
     shellVersion: versionOf(shell),
     audioVersion: versionOf(audio),

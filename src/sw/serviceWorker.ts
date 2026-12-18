@@ -19,15 +19,38 @@ const { scope } = worker.registration;
 const prefix = cachePrefixFor(scope);
 const SHELL_CACHE = `${prefix}shell-${__SW_SHELL_VERSION__}`;
 const AUDIO_CACHE = `${prefix}audio-${__SW_AUDIO_VERSION__}`;
+/** The game's page is kept under the scope itself, never `index.html`, which some hosts redirect. */
+const PAGE = './';
 
 function scoped(path: string): string {
   return new URL(path, scope).href;
 }
 
+function fresh(path: string): Request {
+  return new Request(scoped(path), { cache: 'reload' });
+}
+
+/** Keeps the page under the scope; a host that won't serve a folder still serves it by name. */
+async function cachePage(cache: Cache): Promise<void> {
+  for (const path of [PAGE, 'index.html']) {
+    try {
+      const response = await fetch(fresh(path));
+      if (response.ok) {
+        await cache.put(scoped(PAGE), response);
+        return;
+      }
+    } catch {
+      // Try the page by its other name.
+    }
+  }
+  throw new Error('The game page could not be fetched.');
+}
+
 /** The page, scripts, styles, manifest and icons, so the game opens with no network at all. */
 async function cacheShell(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
-  await cache.addAll(__SW_SHELL__.map((path) => new Request(scoped(path), { cache: 'reload' })));
+  const files = __SW_SHELL__.filter((path) => path !== PAGE);
+  await Promise.all([cache.addAll(files.map(fresh)), cachePage(cache)]);
 }
 
 /** Fetches the clips in this browser's encoding that aren't kept yet; offline, it tries next visit. */
@@ -49,10 +72,21 @@ async function cacheAudio(format: AudioFormat): Promise<void> {
   }
 }
 
+/** A page that came through a redirect can't answer a navigation, so hand over a clean copy. */
+function asPage(response: Response): Response {
+  return response.redirected
+    ? new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      })
+    : response;
+}
+
 async function respond(request: Request, path: string): Promise<Response> {
   if (request.mode === 'navigate') {
-    const page = await caches.match(scoped('index.html'), { cacheName: SHELL_CACHE });
-    return page ?? fetch(request);
+    const page = await caches.match(scoped(PAGE), { cacheName: SHELL_CACHE });
+    return page === undefined ? fetch(request) : asPage(page);
   }
   const kept = await caches.match(request);
   if (kept !== undefined) {

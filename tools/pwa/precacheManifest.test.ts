@@ -21,7 +21,7 @@ describe('planPrecache', () => {
 
   it('caches the shell on install and leaves the clips, the worker and hidden files out', () => {
     const plan = planPrecache(build);
-    expect(plan.shell).toEqual(['assets/index-abc.js', 'index.html', 'manifest.webmanifest']);
+    expect(plan.shell).toEqual(['assets/index-abc.js', './', 'manifest.webmanifest']);
     expect(plan.audio).toEqual(['audio/knock.m4a', 'audio/knock.ogg']);
   });
 
