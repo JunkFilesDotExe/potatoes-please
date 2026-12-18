@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { getDayDirective } from '../../domain/rules/directives';
 import { summarizeTuber } from '../../domain/potato/tuberMetrics';
 import { generateTuber } from '../../domain/potato/tuberGenerator';
-import { createDayMusicCue, mapDomainEventsToAudioCues } from './audioCues';
+import {
+  createConscriptionCues,
+  createDayMusicCue,
+  mapDomainEventsToAudioCues,
+} from './audioCues';
 
 describe('mapDomainEventsToAudioCues', () => {
   it('maps day start, tactile peel strokes, gouges, and eye pops accurately', () => {
@@ -69,6 +73,7 @@ describe('mapDomainEventsToAudioCues', () => {
       { type: 'TuberFlipped', activeSide: 'back' },
       {
         type: 'TuberJudged',
+        dayNumber: 2,
         judgment: {
           decision: 'pot',
           passed: false,
@@ -81,7 +86,7 @@ describe('mapDomainEventsToAudioCues', () => {
           summary,
         },
         quotaCompleted: 0,
-        quotaTarget: 6,
+        quotaTarget: 10,
       },
       {
         type: 'CitationIssued',
@@ -95,8 +100,8 @@ describe('mapDomainEventsToAudioCues', () => {
       },
       {
         type: 'DayCompleted',
-        dayNumber: 1,
-        quotaCompleted: 6,
+        dayNumber: 2,
+        quotaCompleted: 10,
         citationsIssued: 2,
         netEarnings: 42,
       },
@@ -122,5 +127,48 @@ describe('mapDomainEventsToAudioCues', () => {
       { kind: 'music', action: 'ensure_playing', track: 'track2_ministry' },
     ]);
     expect(createDayMusicCue('ministry')).toEqual(cues[1]);
+  });
+
+  it('readies the conscription sound on the last kitchen potato and leaves the day end to the scene', () => {
+    const summary = summarizeTuber(generateTuber('russet', 7, 32));
+    const judged = (quotaCompleted: number) =>
+      ({
+        type: 'TuberJudged',
+        dayNumber: 1,
+        judgment: {
+          decision: 'pot',
+          passed: true,
+          citations: [],
+          payDelta: 10,
+          inspectorMood: 'approving',
+          summary,
+        },
+        quotaCompleted,
+        quotaTarget: 3,
+      }) as const;
+
+    expect(mapDomainEventsToAudioCues([judged(1)])).not.toContainEqual({
+      kind: 'music',
+      action: 'prepare_conscription',
+    });
+    expect(mapDomainEventsToAudioCues([judged(2)])).toContainEqual({
+      kind: 'music',
+      action: 'prepare_conscription',
+    });
+
+    const dayEnd = mapDomainEventsToAudioCues([
+      judged(3),
+      { type: 'DayCompleted', dayNumber: 1, quotaCompleted: 3, citationsIssued: 0, netEarnings: 30 },
+    ]);
+    expect(dayEnd).not.toContainEqual({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });
+    expect(dayEnd).not.toContainEqual({ kind: 'music', action: 'duck_brief' });
+  });
+
+  it('cuts the music on the knock and lands the notice with the drop', () => {
+    expect(createConscriptionCues('knock')).toEqual([
+      { kind: 'music', action: 'hard_cut' },
+      { kind: 'sfx', sfx: 'door_knock', gain: 1 },
+    ]);
+    expect(createConscriptionCues('slam')).toEqual([{ kind: 'music', action: 'drop_into_ministry' }]);
   });
 });
