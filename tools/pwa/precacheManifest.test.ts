@@ -13,12 +13,13 @@ describe('planPrecache', () => {
     file('audio/knock.ogg'),
     file('audio/knock.m4a'),
     file('sw.js'),
-    file('_headers'),
+    file('.nojekyll'),
+    file('.well-known/security.txt'),
     file('assets/index-abc.js.map'),
     file('manifest.webmanifest'),
   ];
 
-  it('caches the shell on install and leaves the clips, the worker and deploy files out', () => {
+  it('caches the shell on install and leaves the clips, the worker and hidden files out', () => {
     const plan = planPrecache(build);
     expect(plan.shell).toEqual(['assets/index-abc.js', 'index.html', 'manifest.webmanifest']);
     expect(plan.audio).toEqual(['audio/knock.m4a', 'audio/knock.ogg']);

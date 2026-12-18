@@ -16,8 +16,14 @@ export interface PrecacheManifest {
   readonly audioVersion: string;
 }
 
-/** Files that ship with the build but aren't part of the game itself. */
-const NOT_CACHED = new Set(['sw.js', '_headers']);
+/** The worker, source maps and hidden files or folders ship with the build but aren't the game. */
+function isCached(path: string): boolean {
+  return (
+    path !== 'sw.js' &&
+    !path.endsWith('.map') &&
+    !path.split('/').some((part) => part.startsWith('.'))
+  );
+}
 
 function versionOf(files: readonly BuiltFile[]): string {
   const hash = createHash('sha256');
@@ -32,7 +38,7 @@ function versionOf(files: readonly BuiltFile[]): string {
 /** Splits a build's files into the shell to cache on install and the audio to cache later. */
 export function planPrecache(files: readonly BuiltFile[]): PrecacheManifest {
   const kept = [...files]
-    .filter((file) => !NOT_CACHED.has(file.path) && !file.path.endsWith('.map'))
+    .filter((file) => isCached(file.path))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const audio = kept.filter((file) => file.path.startsWith('audio/'));
   const shell = kept.filter((file) => !file.path.startsWith('audio/'));
