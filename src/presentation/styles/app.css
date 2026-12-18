@@ -933,6 +933,11 @@ body[data-room='ministry'] {
   background: radial-gradient(circle at 50% 20%, #4a4e47 0%, #2d302c 55%, #1a1c1a 100%);
 }
 
+/* Let the room show through around the desk; #app otherwise repaints the kitchen over it. */
+body[data-room] #app {
+  background: transparent;
+}
+
 .desk-ministry .counter-strip {
   border-bottom-color: #59616a;
   background: linear-gradient(180deg, rgba(20, 24, 24, 0.25), rgba(20, 24, 24, 0.7));
