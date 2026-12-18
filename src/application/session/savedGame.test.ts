@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { draftBlueprints } from '../../domain/economy/career';
 import {
   decodeSavedCareer,
   decodeSavedSettings,
@@ -29,18 +30,18 @@ const tally = {
   shortfall: 0,
   shortfallFine: 0,
   elapsedSeconds: 0,
-};
+  lineJudged: 0,
+  inspectorMood: 'suspicious',
+} as const;
+
+const tonightsOffer = draftBlueprints(2026, 4, { balance: 132, blueprints: ['soaking_tub'] });
+const bought = tonightsOffer[0] ?? 'honed_knife';
 
 const eveningSave: SavedCareer = {
   seed: 2026,
   dayNumber: 4,
-  career: { balance: 32, blueprints: ['soaking_tub', 'inspection_lamp'] },
-  evening: {
-    ledger,
-    offer: ['inspection_lamp', 'honed_knife', 'peeler_drum'],
-    requisitioned: 'inspection_lamp',
-    tally,
-  },
+  career: { balance: 32, blueprints: ['soaking_tub', bought] },
+  evening: { ledger, requisitioned: bought, tally },
 };
 
 function tamper(change: (value: Record<string, unknown>) => void): string {
@@ -64,7 +65,7 @@ describe('saved careers', () => {
   });
 
   it("never keeps Babushka's kitchen or an impossible day", () => {
-    for (const dayNumber of [1, 0, -3, 2.5, 1000, '4']) {
+    for (const dayNumber of [1, 0, -3, 2.5, '4']) {
       expect(decodeSavedCareer(tamper((value) => (value.dayNumber = dayNumber)))).toBeNull();
     }
   });
@@ -87,7 +88,15 @@ describe('saved careers', () => {
         change(value.evening as Record<string, unknown>);
       });
     expect(decodeSavedCareer(withEvening((e) => (e.requisitioned = 'peeler_drum')))).toBeNull();
-    expect(decodeSavedCareer(withEvening((e) => (e.requisitioned = 'honed_knife')))).toBeNull();
+    // Owned, but the Ministry wouldn't have offered an optical filter on day 4.
+    const offOffer = tamper((value) => {
+      value.career = { balance: 32, blueprints: ['soaking_tub', 'optical_filter'] };
+      (value.evening as Record<string, unknown>).requisitioned = 'optical_filter';
+    });
+    expect(decodeSavedCareer(offOffer)).toBeNull();
+    expect(
+      decodeSavedCareer(withEvening((e) => (e.tally = { ...tally, inspectorMood: 'smug' }))),
+    ).toBeNull();
     expect(
       decodeSavedCareer(withEvening((e) => (e.ledger = { ...ledger, net: 'lots' }))),
     ).toBeNull();

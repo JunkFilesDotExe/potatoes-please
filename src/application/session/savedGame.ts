@@ -1,7 +1,7 @@
 import { BLUEPRINTS, BLUEPRINT_IDS, type BlueprintId } from '../../domain/economy/blueprints';
-import type { CareerState, DayLedger } from '../../domain/economy/career';
+import { draftBlueprints, type CareerState, type DayLedger } from '../../domain/economy/career';
 import type { ClosedDayTally } from '../../domain/engine/closedDay';
-import { getDayDirective } from '../../domain/rules/directives';
+import { getDayDirective, type InspectorMood } from '../../domain/rules/directives';
 import type { Locale } from '../i18n/messages';
 
 /** Somewhere small to keep text between visits; reads return null when nothing is kept. */
@@ -14,13 +14,19 @@ export interface SaveStore {
 export const CAREER_KEY = 'potatoes-please/career';
 export const SETTINGS_KEY = 'potatoes-please/settings';
 const SAVE_VERSION = 1;
-/** Far past any day the directives describe; a larger number means the save is broken. */
-const LAST_SAVED_DAY = 999;
+const INSPECTOR_MOODS: readonly InspectorMood[] = [
+  'approving',
+  'unimpressed',
+  'suspicious',
+  'furious',
+];
 
-/** A finished day's evening, kept so a reload lands back on the books and the desk. */
+/**
+ * A finished day's evening, kept so a reload lands back on the books and the desk. The offer
+ * isn't kept: it's drawn again from the seed, the day and the kit owned before tonight.
+ */
 export interface SavedEvening {
   readonly ledger: DayLedger;
-  readonly offer: readonly BlueprintId[];
   readonly requisitioned: BlueprintId | null;
   readonly tally: ClosedDayTally;
 }
@@ -66,6 +72,7 @@ const TALLY_FIELDS = [
   'shortfall',
   'shortfallFine',
   'elapsedSeconds',
+  'lineJudged',
 ] as const satisfies readonly (keyof ClosedDayTally)[];
 
 function isFields(value: unknown): value is Fields {
@@ -128,23 +135,56 @@ function readCareer(value: unknown): CareerState | null {
   return blueprints !== null && kitHolds === true ? { balance: value.balance, blueprints } : null;
 }
 
-function readEvening(value: unknown, dayNumber: number, career: CareerState): SavedEvening | null {
+function readTally(value: unknown): ClosedDayTally | null {
+  const numbers = readNumbers(value, TALLY_FIELDS);
+  if (numbers === null || !isFields(value)) {
+    return null;
+  }
+  const mood = INSPECTOR_MOODS.find((candidate) => candidate === value.inspectorMood);
+  return mood === undefined ? null : { ...numbers, inspectorMood: mood };
+}
+
+/** The kit the player owned before tonight's requisition, if there was one. */
+export function kitBeforeTonight(
+  career: CareerState,
+  requisitioned: BlueprintId | null,
+): CareerState {
+  return { ...career, blueprints: career.blueprints.filter((id) => id !== requisitioned) };
+}
+
+/** Draws a kept evening's offer again, as it was laid out before tonight's purchase. */
+export function offerForEvening(saved: SavedCareer, evening: SavedEvening): readonly BlueprintId[] {
+  return draftBlueprints(
+    saved.seed,
+    saved.dayNumber,
+    kitBeforeTonight(saved.career, evening.requisitioned),
+  );
+}
+
+function readEvening(
+  value: unknown,
+  seed: number,
+  dayNumber: number,
+  career: CareerState,
+): SavedEvening | null {
   if (!isFields(value)) {
     return null;
   }
   const ledger = readNumbers(value.ledger, LEDGER_FIELDS);
-  const tally = readNumbers(value.tally, TALLY_FIELDS);
-  const offer = readBlueprints(value.offer);
+  const tally = readTally(value.tally);
   const { requisitioned } = value;
-  const requisitionHolds =
-    requisitioned === null ||
-    (isBlueprintId(requisitioned) &&
-      offer?.includes(requisitioned) === true &&
-      career.blueprints.includes(requisitioned));
-  if (ledger === null || tally === null || offer === null || !requisitionHolds) {
+  if (ledger?.dayNumber !== dayNumber || tally === null) {
     return null;
   }
-  return ledger.dayNumber === dayNumber ? { ledger, offer, requisitioned, tally } : null;
+  if (requisitioned === null) {
+    return { ledger, requisitioned, tally };
+  }
+  if (!isBlueprintId(requisitioned) || !career.blueprints.includes(requisitioned)) {
+    return null;
+  }
+  const evening: SavedEvening = { ledger, requisitioned, tally };
+  const offer = offerForEvening({ seed, dayNumber, career, evening }, evening);
+  return offer.includes(requisitioned) ? evening : null;
 }
 
 /** Reads a kept career, or null when there is none or it can't be trusted. */
@@ -160,7 +200,6 @@ export function decodeSavedCareer(raw: string | null): SavedCareer | null {
     !Number.isSafeInteger(seed) ||
     !Number.isSafeInteger(dayNumber) ||
     dayNumber < 1 ||
-    dayNumber > LAST_SAVED_DAY ||
     getDayDirective(dayNumber).inspector !== 'ministry'
   ) {
     return null;
@@ -172,7 +211,7 @@ export function decodeSavedCareer(raw: string | null): SavedCareer | null {
   if (value.evening === null) {
     return { seed, dayNumber, career, evening: null };
   }
-  const evening = readEvening(value.evening, dayNumber, career);
+  const evening = readEvening(value.evening, seed, dayNumber, career);
   return evening === null ? null : { seed, dayNumber, career, evening };
 }
 

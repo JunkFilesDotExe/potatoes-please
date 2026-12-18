@@ -1,4 +1,5 @@
 import type { ShiftLoadout } from '../economy/loadout';
+import type { InspectorMood } from '../rules/directives';
 import { startDay, type ShiftState } from './shiftEngine';
 
 /** What a finished day leaves on its evening books besides the ledger. */
@@ -11,6 +12,8 @@ export interface ClosedDayTally {
   readonly shortfall: number;
   readonly shortfallFine: number;
   readonly elapsedSeconds: number;
+  readonly lineJudged: number;
+  readonly inspectorMood: InspectorMood;
 }
 
 /** Reads the tally off a finished day. */
@@ -24,6 +27,8 @@ export function tallyClosedDay(shift: ShiftState): ClosedDayTally {
     shortfall: shift.shortfall,
     shortfallFine: shift.shortfallFine,
     elapsedSeconds: shift.elapsedSeconds,
+    lineJudged: shift.lineJudged,
+    inspectorMood: shift.inspectorMood,
   };
 }
 

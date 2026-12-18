@@ -38,6 +38,8 @@ import {
   decodeSavedSettings,
   encodeSavedCareer,
   encodeSavedSettings,
+  kitBeforeTonight,
+  offerForEvening,
   SETTINGS_KEY,
   type SaveStore,
   type SavedEvening,
@@ -142,11 +144,11 @@ export function createGameSession(
     if (savedEvening === null) {
       shift = startDay(dayNumber, seed, createLoadout(career.blueprints)).state;
     } else {
-      const kitThatDay = career.blueprints.filter((id) => id !== savedEvening.requisitioned);
+      const kitThatDay = kitBeforeTonight(career, savedEvening.requisitioned).blueprints;
       shift = reopenClosedDay(dayNumber, seed, createLoadout(kitThatDay), savedEvening.tally);
       evening = {
         ledger: savedEvening.ledger,
-        offer: savedEvening.offer,
+        offer: offerForEvening(saved, savedEvening),
         requisitioned: savedEvening.requisitioned,
       };
     }
@@ -164,7 +166,7 @@ export function createGameSession(
     }
     const keptEvening: SavedEvening | null =
       shift.phase === 'day_complete' && evening !== null && tally !== null
-        ? { ...evening, tally }
+        ? { ledger: evening.ledger, requisitioned: evening.requisitioned, tally }
         : null;
     if (shift.phase === 'day_complete' && keptEvening === null) {
       return;

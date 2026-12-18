@@ -68,6 +68,7 @@ describe('a kept career', () => {
     expect(evening.shift.tubersJudged).toBe(finished.shift.tubersJudged);
     expect(evening.shift.citationsIssued).toBe(finished.shift.citationsIssued);
     expect(evening.evening).toEqual(finished.evening);
+    expect(evening.shift.inspectorMood).toBe(finished.shift.inspectorMood);
     expect(evening.career).toEqual(finished.career);
 
     expect(reloaded.startNextDay().snapshot.shift.dayNumber).toBe(3);
@@ -81,7 +82,7 @@ describe('a kept career', () => {
     session.jumpToDay(4);
     endDay(session);
     const offer = session.getSnapshot().evening?.offer ?? [];
-    expect(offer.length).toBeGreaterThan(0);
+    expect(offer.length).toBeGreaterThanOrEqual(2);
     // Give the books enough to buy anything on offer.
     const kept = JSON.parse(store.kept.get(CAREER_KEY) ?? '{}') as {
       career: { balance: number };
@@ -98,12 +99,14 @@ describe('a kept career', () => {
     expect(bought.evening?.requisitioned).toBe(first);
 
     const reloaded = createGameSession('en', 5, store);
-    expect(reloaded.getSnapshot().evening?.requisitioned).toBe(first);
-    expect(reloaded.getSnapshot().career).toEqual(bought.career);
-    const second = offer[1];
-    if (second !== undefined) {
-      expect(reloaded.requisition(second).snapshot.career).toEqual(bought.career);
-    }
+    const evening = reloaded.getSnapshot();
+    expect(evening.evening?.requisitioned).toBe(first);
+    expect(evening.evening?.offer).toEqual(offer);
+    expect(evening.career).toEqual(bought.career);
+    // The day that ended was worked without tonight's purchase.
+    expect(evening.shift.loadout).toEqual(session.getSnapshot().shift.loadout);
+    const [, second = first] = offer;
+    expect(reloaded.requisition(second).snapshot.career).toEqual(bought.career);
   });
 
   it('forgets the career when the player starts over', () => {
