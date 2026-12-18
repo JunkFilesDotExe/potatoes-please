@@ -42,7 +42,7 @@ const DAY_ONE_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
 const DAY_TWO_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
   inspector: 'ministry',
   code: 'buried_eyes',
-  unlockedTools: ['paring_knife', 'bourgeois_peeler'],
+  unlockedTools: ['paring_knife'],
   varietyPool: ['russet', 'red_import', 'sprouted', 'green_contraband'],
   maxDirtRemainingRatio: 0.05,
   maxSkinRemainingRatio: 0.04,
@@ -58,7 +58,7 @@ const DAY_TWO_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
 const DAY_THREE_PLUS_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
   inspector: 'ministry',
   code: 'strict_audit',
-  unlockedTools: ['paring_knife', 'bourgeois_peeler'],
+  unlockedTools: ['paring_knife'],
   varietyPool: ['russet', 'red_import', 'sprouted', 'green_contraband'],
   maxDirtRemainingRatio: 0.04,
   maxSkinRemainingRatio: 0.03,

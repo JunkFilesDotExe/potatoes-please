@@ -18,6 +18,10 @@ export interface ToolSpec {
   readonly defectScoopBase: number;
   readonly defectScoopSpeedMultiplier: number;
   readonly maxFleshCutDepthFromSurface: number;
+  /** Flesh a fast stroke (speed >= 0.55) nicks right after breaking the skin: the slowest... */
+  readonly recklessNickMin: number;
+  /** ...and the fastest. Zero for blades that stop at the skin. */
+  readonly recklessNickMax: number;
 }
 
 export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
@@ -31,6 +35,8 @@ export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
     defectScoopBase: 22,
     defectScoopSpeedMultiplier: 18,
     maxFleshCutDepthFromSurface: 255,
+    recklessNickMin: 2,
+    recklessNickMax: 6,
   },
   bourgeois_peeler: {
     id: 'bourgeois_peeler',
@@ -42,8 +48,27 @@ export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
     defectScoopBase: 0,
     defectScoopSpeedMultiplier: 0,
     maxFleshCutDepthFromSurface: 0,
+    recklessNickMin: 0,
+    recklessNickMax: 0,
   },
 };
+
+/** The knife after the honed-knife blueprint: a wider edge that shaves less flesh when hurried. */
+export const HONED_PARING_KNIFE: ToolSpec = {
+  ...TOOL_SPECS.paring_knife,
+  brushRadiusCells: 5.6,
+  fleshShaveBase: 1.5,
+  fleshShaveSpeedMultiplier: 5,
+  recklessNickMin: 1,
+  recklessNickMax: 3,
+};
+
+/**
+ * Returns the blade a tool cuts with, given whether the player's knife has been honed.
+ */
+export function resolveToolSpec(tool: ToolId, honedKnife: boolean): ToolSpec {
+  return tool === 'paring_knife' && honedKnife ? HONED_PARING_KNIFE : TOOL_SPECS[tool];
+}
 
 export interface ToolStroke {
   readonly tool: ToolId;
@@ -124,7 +149,10 @@ function carveCell(
     return;
   }
 
-  let budget = Math.max(1, Math.round((spec.baseCutPower + speed * spec.speedCutMultiplier) * weight));
+  let budget = Math.max(
+    1,
+    Math.round((spec.baseCutPower + speed * spec.speedCutMultiplier) * weight),
+  );
   const dirt = side.dirtDepth[idx] ?? 0;
   const skin = side.skinDepth[idx] ?? 0;
   const hadOuterLayer = dirt > 0 || skin > 0;
@@ -162,10 +190,15 @@ function carveCell(
     if (availableFleshToCut > 0) {
       if (hadOuterLayer) {
         // Careful skin-stripping strokes stop at the skin/flesh boundary;
-        // fast reckless slashes (speed >= 0.55) nick 2-6 units into fresh flesh.
-        if (spec.id === 'paring_knife' && speed >= 0.55 && budget > 0) {
+        // fast reckless slashes (speed >= 0.55) nick into fresh flesh.
+        if (spec.recklessNickMax > 0 && speed >= 0.55 && budget > 0) {
           const speedRatio = (speed - 0.55) / 0.45;
-          fleshBudget = Math.min(6, Math.max(2, Math.round((2 + speedRatio * 4) * weight)));
+          const nick =
+            spec.recklessNickMin + speedRatio * (spec.recklessNickMax - spec.recklessNickMin);
+          fleshBudget = Math.min(
+            spec.recklessNickMax,
+            Math.max(spec.recklessNickMin, Math.round(nick * weight)),
+          );
         }
       } else {
         const defectDepth = side.defectDepth[idx] ?? 0;
@@ -213,10 +246,13 @@ function carveCell(
 /**
  * Applies a normalized [0, 1] blade stroke onto the currently active face of a tuber.
  */
-export function applyToolStroke(tuber: TuberState, stroke: ToolStroke): StrokeResult {
+export function applyToolStroke(
+  tuber: TuberState,
+  stroke: ToolStroke,
+  spec: ToolSpec = TOOL_SPECS[stroke.tool],
+): StrokeResult {
   const side = tuber.sides[tuber.activeSide];
   const size = side.size;
-  const spec = TOOL_SPECS[stroke.tool];
 
   const x0 = clampUnit(stroke.fromX) * (size - 1);
   const y0 = clampUnit(stroke.fromY) * (size - 1);

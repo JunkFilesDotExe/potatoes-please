@@ -29,7 +29,11 @@ export interface TuberJudgment {
   readonly summary: TuberSummary;
 }
 
-function isGenuineContraband(tuber: TuberState, summary: TuberSummary, directive: DirectiveSet): boolean {
+function isGenuineContraband(
+  tuber: TuberState,
+  summary: TuberSummary,
+  directive: DirectiveSet,
+): boolean {
   if (!directive.enforceSolanineBan) {
     return false;
   }
@@ -163,6 +167,7 @@ export function evaluateTuberJudgment(
   directive: DirectiveSet,
   priorConsecutivePasses = 0,
   priorConsecutiveMistakes = 0,
+  payBonusPerCleanTuber = 0,
 ): TuberJudgment {
   const summary = summarizeTuber(tuber);
   const citations =
@@ -172,7 +177,7 @@ export function evaluateTuberJudgment(
 
   const passed = citations.length === 0;
   const totalPenalty = citations.reduce((sum, item) => sum + item.penalty, 0);
-  const payDelta = passed ? directive.payPerCleanTuber : -totalPenalty;
+  const payDelta = passed ? directive.payPerCleanTuber + payBonusPerCleanTuber : -totalPenalty;
   const inspectorMood = resolveMood(citations, priorConsecutivePasses, priorConsecutiveMistakes);
 
   return {

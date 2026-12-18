@@ -100,7 +100,8 @@ describe('directives and grading', () => {
 
     expect(day2.inspector).toBe('ministry');
     expect(day2.quotaTarget).toBeGreaterThan(day1.quotaTarget);
-    expect(day2.unlockedTools).toContain('bourgeois_peeler');
+    // The Y-peeler comes from the requisition desk, not from a directive.
+    expect(day2.unlockedTools).toEqual(['paring_knife']);
     expect(day2.enforceSolanineBan).toBe(true);
 
     expect(day3.inspector).toBe('ministry');

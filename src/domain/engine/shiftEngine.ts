@@ -1,19 +1,22 @@
+import { BASE_LOADOUT, type ShiftLoadout } from '../economy/loadout';
 import { flipTuber, type TuberSide, type TuberState } from '../potato/tuberBuffer';
 import { generateTuber } from '../potato/tuberGenerator';
 import { summarizeTuber, type TuberSummary } from '../potato/tuberMetrics';
 import type { VarietyId } from '../potato/variety';
-import {
-  getDayDirective,
-  type DirectiveSet,
-  type InspectorMood,
-} from '../rules/directives';
+import { getDayDirective, type DirectiveSet, type InspectorMood } from '../rules/directives';
 import {
   evaluateTuberJudgment,
   type CitationDetail,
   type JudgmentDecision,
   type TuberJudgment,
 } from '../rules/grading';
-import { applyToolStroke, type StrokeResult, type ToolId, type ToolStroke } from '../tools/peelTool';
+import {
+  applyToolStroke,
+  resolveToolSpec,
+  type StrokeResult,
+  type ToolId,
+  type ToolStroke,
+} from '../tools/peelTool';
 import { createSeededRng, nextSeededInt } from './prng';
 
 export type ShiftPhase = 'active' | 'day_complete';
@@ -65,6 +68,9 @@ export interface ShiftState {
   readonly seed: number;
   readonly dayNumber: number;
   readonly directive: DirectiveSet;
+  readonly loadout: ShiftLoadout;
+  /** Today's directive tools plus any the player's blueprints issue, knife first. */
+  readonly availableTools: readonly ToolId[];
   readonly activeTool: ToolId;
   readonly currentTuber: TuberState;
   readonly tuberIndex: number;
@@ -84,7 +90,12 @@ export interface ShiftCommandResult {
   readonly events: readonly DomainEvent[];
 }
 
-function spawnNextTuber(seed: number, dayNumber: number, tuberIndex: number, directive: DirectiveSet): TuberState {
+function spawnNextTuber(
+  seed: number,
+  dayNumber: number,
+  tuberIndex: number,
+  directive: DirectiveSet,
+): TuberState {
   const tuberSeed = seed + dayNumber * 1009 + tuberIndex * 131;
   const rng = createSeededRng(tuberSeed);
   const poolIndex = nextSeededInt(rng, 0, directive.varietyPool.length);
@@ -92,19 +103,36 @@ function spawnNextTuber(seed: number, dayNumber: number, tuberIndex: number, dir
   return generateTuber(variety, tuberSeed);
 }
 
+function listAvailableTools(directive: DirectiveSet, loadout: ShiftLoadout): readonly ToolId[] {
+  const tools = [...directive.unlockedTools];
+  for (const tool of loadout.extraTools) {
+    if (!tools.includes(tool)) {
+      tools.push(tool);
+    }
+  }
+  return tools;
+}
+
 /**
- * Starts a deterministic shift for the requested day and seed.
+ * Starts a deterministic shift for the requested day and seed, with the player's loadout.
  */
-export function startDay(dayNumber: number, seed: number): ShiftCommandResult {
+export function startDay(
+  dayNumber: number,
+  seed: number,
+  loadout: ShiftLoadout = BASE_LOADOUT,
+): ShiftCommandResult {
   const directive = getDayDirective(dayNumber);
   const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive);
-  const activeTool = directive.unlockedTools[0] ?? 'paring_knife';
+  const availableTools = listAvailableTools(directive, loadout);
+  const activeTool = availableTools[0] ?? 'paring_knife';
 
   const state: ShiftState = {
     phase: 'active',
     seed,
     dayNumber: directive.dayNumber,
     directive,
+    loadout,
+    availableTools,
     activeTool,
     currentTuber,
     tuberIndex: 0,
@@ -133,13 +161,13 @@ export function startDay(dayNumber: number, seed: number): ShiftCommandResult {
 }
 
 /**
- * Switches the active peeling tool if unlocked by today's directive.
+ * Switches the active peeling tool if the player has it today.
  */
 export function selectTool(state: ShiftState, tool: ToolId): ShiftCommandResult {
   if (state.phase !== 'active' || state.activeTool === tool) {
     return { state, events: [] };
   }
-  if (!state.directive.unlockedTools.includes(tool)) {
+  if (!state.availableTools.includes(tool)) {
     return { state, events: [] };
   }
   return {
@@ -159,10 +187,11 @@ export function applyBoardStroke(
     return { state, events: [] };
   }
 
-  const result = applyToolStroke(state.currentTuber, {
-    ...stroke,
-    tool: state.activeTool,
-  });
+  const result = applyToolStroke(
+    state.currentTuber,
+    { ...stroke, tool: state.activeTool },
+    resolveToolSpec(state.activeTool, state.loadout.honedKnife),
+  );
 
   return {
     state: { ...state },
@@ -209,6 +238,7 @@ export function judgeCurrentTuber(
     state.directive,
     state.consecutivePasses,
     state.consecutiveMistakes,
+    state.loadout.payBonusPerCleanTuber,
   );
 
   const nextQuotaCompleted = state.quotaCompleted + (judgment.passed ? 1 : 0);

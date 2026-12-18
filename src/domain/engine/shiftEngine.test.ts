@@ -13,6 +13,7 @@ import {
   startDay,
   type ShiftState,
 } from './shiftEngine';
+import { createLoadout } from '../economy/loadout';
 
 function peelTuberCompletely(state: ShiftState): ShiftState {
   const { front, back } = state.currentTuber.sides;
@@ -28,7 +29,7 @@ function peelTuberCompletely(state: ShiftState): ShiftState {
 }
 
 describe('shiftEngine', () => {
-  it('gates tool selection by day directive and emits deterministic events', () => {
+  it('gates tool selection by directive and blueprints and emits deterministic events', () => {
     const day1Start = startDay(1, 100);
     expect(day1Start.events[0]?.type).toBe('DayStarted');
     expect(day1Start.state.activeTool).toBe('paring_knife');
@@ -37,7 +38,10 @@ describe('shiftEngine', () => {
     expect(lockedSelect.events).toEqual([]);
     expect(lockedSelect.state.activeTool).toBe('paring_knife');
 
-    const day2Start = startDay(2, 100);
+    expect(selectTool(startDay(2, 100).state, 'bourgeois_peeler').events).toEqual([]);
+
+    const day2Start = startDay(2, 100, createLoadout(['bourgeois_peeler']));
+    expect(day2Start.state.availableTools).toEqual(['paring_knife', 'bourgeois_peeler']);
     const unlockedSelect = selectTool(day2Start.state, 'bourgeois_peeler');
     expect(unlockedSelect.events).toEqual([{ type: 'ToolSelected', tool: 'bourgeois_peeler' }]);
     expect(unlockedSelect.state.activeTool).toBe('bourgeois_peeler');
@@ -89,6 +93,28 @@ describe('shiftEngine', () => {
     expect(state.phase).toBe('day_complete');
     expect(state.quotaCompleted).toBe(state.directive.quotaTarget);
     expect(lastEvents.some((e) => e.type === 'DayCompleted')).toBe(true);
+  });
+
+  it('pays the shock-worker bonus and cuts with the honed knife', () => {
+    const plain = startDay(1, 50).state;
+    const kitted = startDay(1, 50, createLoadout(['shock_worker_badge', 'honed_knife'])).state;
+
+    const plainPay = judgeCurrentTuber(peelTuberCompletely(plain), 'pot').state.earningsTotal;
+    const kittedPay = judgeCurrentTuber(peelTuberCompletely(kitted), 'pot').state.earningsTotal;
+    expect(kittedPay - plainPay).toBe(3);
+
+    const stroke = { fromX: 0.35, fromY: 0.5, toX: 0.65, toY: 0.5, speedNormalized: 0.9 };
+    const plainCut = applyBoardStroke(startDay(1, 50).state, stroke).events[0];
+    const honedCut = applyBoardStroke(startDay(1, 50, createLoadout(['honed_knife'])).state, stroke)
+      .events[0];
+    if (plainCut?.type !== 'StrokeApplied' || honedCut?.type !== 'StrokeApplied') {
+      throw new Error('expected stroke events');
+    }
+    // A wider edge covers more of the potato per stroke and bites less flesh where it passes.
+    const fleshPerCell = (result: { fleshRemoved: number; cellsTouched: number }): number =>
+      result.fleshRemoved / result.cellsTouched;
+    expect(honedCut.result.cellsTouched).toBeGreaterThan(plainCut.result.cellsTouched);
+    expect(fleshPerCell(honedCut.result)).toBeLessThan(fleshPerCell(plainCut.result));
   });
 
   it('supports deterministic dev helper commands without DOM', () => {
