@@ -2,8 +2,8 @@
 import {
   audioForFormat,
   cachePrefixFor,
-  isAudioPath,
   readCacheAudioMessage,
+  routeRequest,
   staleCaches,
   type AudioFormat,
 } from './precachePlan';
@@ -83,19 +83,21 @@ function asPage(response: Response): Response {
     : response;
 }
 
-async function respond(request: Request, path: string): Promise<Response> {
-  if (request.mode === 'navigate') {
-    const page = await caches.match(scoped(PAGE), { cacheName: SHELL_CACHE });
-    return page === undefined ? fetch(request) : asPage(page);
-  }
-  const kept = await caches.match(request);
+async function fromShell(path: string, request: Request): Promise<Response> {
+  const kept = await caches.match(scoped(path), { cacheName: SHELL_CACHE });
+  return kept ?? fetch(request);
+}
+
+async function fromAudio(path: string, request: Request): Promise<Response> {
+  const url = scoped(path);
+  const cache = await caches.open(AUDIO_CACHE);
+  const kept = await cache.match(url);
   if (kept !== undefined) {
     return kept;
   }
   const response = await fetch(request);
-  if (response.ok && isAudioPath(path)) {
-    const cache = await caches.open(AUDIO_CACHE);
-    await cache.put(request, response.clone());
+  if (response.ok) {
+    await cache.put(url, response.clone());
   }
   return response;
 }
@@ -129,7 +131,13 @@ worker.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || !request.url.startsWith(scope)) {
     return;
   }
-  event.respondWith(
-    respond(request, new URL(request.url).pathname.slice(new URL(scope).pathname.length)),
-  );
+  const path = new URL(request.url).pathname.slice(new URL(scope).pathname.length);
+  const route = routeRequest(path, request.mode === 'navigate', __SW_SHELL__, __SW_AUDIO__);
+  if (route === 'page') {
+    event.respondWith(fromShell(PAGE, request).then(asPage));
+  } else if (route === 'shell') {
+    event.respondWith(fromShell(path, request));
+  } else if (route === 'audio') {
+    event.respondWith(fromAudio(path, request));
+  }
 });

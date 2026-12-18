@@ -28,13 +28,9 @@ export function cachePrefixFor(scope: string): string {
   return `potatoes:${scope}:`;
 }
 
-export function isAudioPath(path: string): boolean {
-  return path.startsWith('audio/');
-}
-
 /** The clips this browser will actually ask for: one encoding, never both. */
 export function audioForFormat(paths: readonly string[], format: AudioFormat): readonly string[] {
-  return paths.filter((path) => isAudioPath(path) && path.endsWith(`.${format}`));
+  return paths.filter((path) => path.endsWith(`.${format}`));
 }
 
 /** This copy's caches from older versions, to drop once a new version takes over. */
@@ -44,4 +40,26 @@ export function staleCaches(
   keep: readonly string[],
 ): readonly string[] {
   return names.filter((name) => name.startsWith(prefix) && !keep.includes(name));
+}
+
+/**
+ * How the worker answers a request, by its path inside the scope: `page` for the game's own page
+ * (with any query), `shell` and `audio` for files it keeps, `network` for anything else, which it
+ * leaves alone.
+ */
+export type Route = 'page' | 'shell' | 'audio' | 'network';
+
+export function routeRequest(
+  path: string,
+  navigation: boolean,
+  shell: readonly string[],
+  audio: readonly string[],
+): Route {
+  if (navigation) {
+    return path === '' || path === 'index.html' ? 'page' : 'network';
+  }
+  if (shell.includes(path)) {
+    return 'shell';
+  }
+  return audio.includes(path) ? 'audio' : 'network';
 }
