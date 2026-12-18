@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GameSession, GameSnapshot } from '../../application/session/gameSession';
+import { startOverStep } from './startOverPress';
 
 /** How long "Start over" waits for its second press before it calms down again. */
 const START_OVER_CONFIRM_MS = 4000;
@@ -33,6 +34,7 @@ export function SettingsGear({
   const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const gearRef = useRef<HTMLButtonElement | null>(null);
+  const armedAtRef = useRef<number | null>(null);
   const volumePct = Math.round(volume * 100);
   // Babushka's kitchen has no career to lose yet.
   const canStartOver = snapshot.shift.directive.inspector === 'ministry';
@@ -45,6 +47,7 @@ export function SettingsGear({
 
   useEffect(() => {
     if (!confirming) {
+      armedAtRef.current = null;
       return undefined;
     }
     const calm = window.setTimeout(() => {
@@ -167,19 +170,29 @@ export function SettingsGear({
               type="button"
               class={`settings-btn settings-start-over${confirming ? ' is-confirming' : ''}`}
               data-testid="start-over"
-              aria-live="polite"
-              onClick={() => {
-                if (!confirming) {
-                  setConfirming(true);
-                  return;
+              onKeyDown={(event) => {
+                // A held Enter repeats clicks; only a fresh press counts.
+                if (event.repeat) {
+                  event.preventDefault();
                 }
-                setOpen(false);
-                onStartOver();
+              }}
+              onClick={(event) => {
+                const step = startOverStep(armedAtRef.current, event.timeStamp, event.detail);
+                if (step === 'arm') {
+                  armedAtRef.current = event.timeStamp;
+                  setConfirming(true);
+                } else if (step === 'start_over') {
+                  setOpen(false);
+                  onStartOver();
+                }
               }}
             >
               {confirming ? text.startOverConfirm : text.startOverLabel}
             </button>
           ) : null}
+          <span class="sr-only" role="status">
+            {confirming ? text.startOverConfirm : ''}
+          </span>
 
           {devMode ? (
             <button
