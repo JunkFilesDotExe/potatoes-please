@@ -74,7 +74,7 @@ export const EN_MESSAGES: LocalizedText = {
   carryHint: 'Done? Hold the potato to lift it into the pot. Bad ones go down the chute.',
   conscription: {
     knockQuip: "Who's that, at this hour?",
-    farewellQuip: 'Oh dear... Go on, then. And mind that knife.',
+    farewellQuip: 'Oh dear… Go on, then. And mind that knife.',
     doorwayAria: 'At the door',
     officerLine: "Ministry of Root Vegetables. You've been called up.",
     noticeTitle: 'DRAFT NOTICE',
