@@ -88,7 +88,8 @@ async function fromShell(path: string, request: Request): Promise<Response> {
   return kept ?? fetch(request);
 }
 
-async function fromAudio(path: string, request: Request): Promise<Response> {
+async function fromAudio(path: string, event: FetchEvent): Promise<Response> {
+  const { request } = event;
   const url = scoped(path);
   const cache = await caches.open(AUDIO_CACHE);
   const kept = await cache.match(url);
@@ -97,7 +98,8 @@ async function fromAudio(path: string, request: Request): Promise<Response> {
   }
   const response = await fetch(request);
   if (response.ok) {
-    await cache.put(url, response.clone());
+    // A full or private cache only means the clip is fetched again next time; it still plays now.
+    event.waitUntil(cache.put(url, response.clone()).catch(() => undefined));
   }
   return response;
 }
@@ -138,6 +140,6 @@ worker.addEventListener('fetch', (event) => {
   } else if (route === 'shell') {
     event.respondWith(fromShell(path, request));
   } else if (route === 'audio') {
-    event.respondWith(fromAudio(path, request));
+    event.respondWith(fromAudio(path, event));
   }
 });
