@@ -9,13 +9,17 @@ import {
 import type { DomainEvent } from '../../domain/engine/shiftEngine';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { createAudioEngine, type AudioEngine } from '../audio/audioEngine';
-import { CuttingBoardCanvas } from '../canvas/CuttingBoardCanvas';
-import { InspectorPortrait } from '../portraits/InspectorPortrait';
+import { CuttingBoardCanvas, type DropZoneId } from '../canvas/CuttingBoardCanvas';
+import { BoardControls } from './BoardControls';
 import { CitationSlip } from './CitationSlip';
+import { ClipboardTab } from './ClipboardTab';
+import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
-import { DeskHeader } from './DeskHeader';
 import { DevToolbar } from './DevToolbar';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
+import { DropZones } from './DropZones';
+import { SettingsGear } from './SettingsGear';
+import { useAcceptedStamp } from './useAcceptedStamp';
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -29,6 +33,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const [memoOpen, setMemoOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const [citationDismissed, setCitationDismissed] = useState(false);
+  const [hoveredZone, setHoveredZone] = useState<DropZoneId | null>(null);
+  const [carrying, setCarrying] = useState(false);
+  const [accepted, stampAccepted] = useAcceptedStamp();
   const audioRef = useRef<AudioEngine | null>(null);
 
   if (audioRef.current === null) {
@@ -44,7 +51,10 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       engine?.unlock();
       engine?.dispatchCues([createDayMusicCue(session.getSnapshot().shift.directive.inspector)]);
     };
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+    window.addEventListener('pointerdown', handleFirstGesture, {
+      once: true,
+      passive: true,
+    });
     window.addEventListener('keydown', handleFirstGesture, { once: true });
     return () => {
       window.removeEventListener('pointerdown', handleFirstGesture);
@@ -71,7 +81,10 @@ export function App({ initialLocale, devMode = false }: AppProps) {
 
   const applyAction = (
     outcome: SessionActionResult,
-    options: { readonly bumpRevision?: boolean; readonly resetOverlays?: boolean } = {},
+    options: {
+      readonly bumpRevision?: boolean;
+      readonly resetOverlays?: boolean;
+    } = {},
   ): void => {
     setSnapshot(outcome.snapshot);
     if (options.bumpRevision ?? true) {
@@ -86,9 +99,12 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   };
 
   const { text, shift, tuberSummary } = snapshot;
-  const skinPct = Math.round(tuberSummary.skinRemainingRatio * 100);
-  const wastePct = Math.round(tuberSummary.fleshWasteRatio * 100);
   const peelerUnlocked = shift.directive.unlockedTools.includes('bourgeois_peeler');
+  const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
+  const untouched = tuberSummary.skinRemainingRatio >= 0.999 && tuberSummary.fleshWasteRatio === 0;
+  const firstPotato =
+    shift.dayNumber === 1 && shift.quotaCompleted === 0 && shift.lastJudgment === null;
+  const hintText = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
 
   const toggleTool = (): void => {
     const nextTool: ToolId =
@@ -97,96 +113,51 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     setSnapshot(outcome.snapshot);
   };
 
-  const passBadge =
-    shift.lastJudgment !== null && shift.lastJudgment.passed
-      ? text.passBanner(shift.lastJudgment.payDelta)
-      : null;
+  const sendTuber = (zone: DropZoneId): void => {
+    if (deskBusy) {
+      return;
+    }
+    const outcome = session.judgeTuber(zone);
+    applyAction(outcome);
+    setCitationDismissed(false);
+    const judgment = outcome.snapshot.shift.lastJudgment;
+    stampAccepted(judgment?.passed === true ? text.passBanner(judgment.payDelta) : null);
+  };
 
   return (
-    <main class="desk-shell">
-      <DeskHeader
-        text={text}
-        dayNumber={shift.dayNumber}
-        quotaCompleted={shift.quotaCompleted}
-        quotaTarget={shift.directive.quotaTarget}
-        muted={snapshot.muted}
-        volume={snapshot.volume}
-        devMode={devMode}
-        devOpen={devOpen}
-        onToggleMute={() => {
-          audioRef.current?.unlock();
-          setSnapshot(session.toggleMute());
-        }}
-        onChangeVolume={(nextVolume) => {
-          audioRef.current?.unlock();
-          setSnapshot(session.setVolume(nextVolume));
-        }}
-        onToggleLocale={() => {
-          setSnapshot(session.toggleLocale());
-        }}
-        onToggleDev={() => {
-          setDevOpen((prev) => !prev);
-        }}
-      />
-
-      <section class="inspector-strip" aria-label={text.memoHeading}>
-        <InspectorPortrait
-          inspector={shift.directive.inspector}
-          mood={shift.inspectorMood}
-          size={52}
-        />
-
-        <div class="inspector-strip-body">
-          <div class="strip-top-row">
-            <span class="strip-inspector-name">
-              {text.inspectorNames[shift.directive.inspector]}
-            </span>
-            <span class="strip-variety">{text.varietyNames[shift.currentTuber.variety]}</span>
-          </div>
-
-          <p class="strip-quip">
-            {text.inspectorQuips[shift.directive.inspector][shift.inspectorMood]}
-          </p>
-
-          <div class="memo-telemetry">
-            <span data-testid="skin-readout">
-              {text.skinLabel}: {skinPct}%
-            </span>
-            <span data-testid="waste-readout">
-              {text.wasteLabel}: {wastePct}%
-            </span>
-            <span data-testid="spots-readout">
-              {text.spotsLabel}: {tuberSummary.exposedDefectSpots}
-            </span>
-            {passBadge !== null ? (
-              <span class="status-chip status-pass" data-testid="judgment-status">
-                {passBadge}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class={`memo-toggle-btn${memoOpen ? ' is-open' : ''}`}
-          data-testid="memo-toggle"
-          aria-expanded={memoOpen}
-          onClick={() => {
-            setMemoOpen((prev) => !prev);
+    <main class={`desk-shell desk-${shift.directive.inspector}`}>
+      <h1 class="sr-only">{text.appTitle}</h1>
+      <CounterStrip text={text} inspector={shift.directive.inspector} mood={shift.inspectorMood}>
+        <SettingsGear
+          text={text}
+          muted={snapshot.muted}
+          volume={snapshot.volume}
+          devMode={devMode}
+          onToggleMute={() => {
+            audioRef.current?.unlock();
+            setSnapshot(session.toggleMute());
           }}
-        >
-          {text.memoButton}
-        </button>
-      </section>
+          onChangeVolume={(nextVolume) => {
+            audioRef.current?.unlock();
+            setSnapshot(session.setVolume(nextVolume));
+          }}
+          onToggleLocale={() => {
+            setSnapshot(session.toggleLocale());
+          }}
+          onOpenDev={() => {
+            setMemoOpen(false);
+            setDevOpen(true);
+          }}
+        />
+      </CounterStrip>
 
       <div class="board-wrapper">
         <CuttingBoardCanvas
           tuber={shift.currentTuber}
           tuberRevision={tuberRevision}
           activeTool={shift.activeTool}
-          sideLabel={text.sideNames[shift.currentTuber.activeSide]}
-          hintText={text.boardHint}
-          disabled={shift.phase !== 'active' || memoOpen || devOpen}
+          hintText={hintText}
+          disabled={deskBusy}
           onStrokeSegment={(sample) => {
             const outcome = session.applyStroke(
               sample.fromX,
@@ -202,7 +173,54 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             const ev = outcome.events[0];
             return ev?.type === 'StrokeApplied' ? ev.result : null;
           }}
+          onCarryHover={setHoveredZone}
+          onCarryDrop={sendTuber}
+          onCarryChange={setCarrying}
         />
+
+        <ClipboardTab
+          text={text}
+          dayNumber={shift.dayNumber}
+          quotaCompleted={shift.quotaCompleted}
+          quotaTarget={shift.directive.quotaTarget}
+          open={memoOpen}
+          onToggle={() => {
+            if (carrying) {
+              return;
+            }
+            setDevOpen(false);
+            setMemoOpen((prev) => !prev);
+          }}
+        />
+
+        <BoardControls
+          text={text}
+          disabled={deskBusy}
+          inHand={carrying}
+          side={shift.currentTuber.activeSide}
+          activeTool={shift.activeTool}
+          peelerUnlocked={peelerUnlocked}
+          onFlip={() => {
+            const outcome = session.flipTuber();
+            setSnapshot(outcome.snapshot);
+            emitAudio(outcome.events);
+          }}
+          onToggleTool={toggleTool}
+        />
+
+        {devMode ? (
+          <div class="dev-telemetry" aria-hidden="true">
+            <span data-testid="skin-readout">
+              {text.skinLabel} {Math.round(tuberSummary.skinRemainingRatio * 100)}%
+            </span>
+            <span data-testid="waste-readout">
+              {text.wasteLabel} {Math.round(tuberSummary.fleshWasteRatio * 100)}%
+            </span>
+            <span data-testid="spots-readout">
+              {text.spotsLabel} {tuberSummary.exposedDefectSpots}
+            </span>
+          </div>
+        ) : null}
 
         <CitationSlip
           judgment={shift.lastJudgment}
@@ -245,7 +263,10 @@ export function App({ initialLocale, devMode = false }: AppProps) {
               applyAction(session.cleanSpots());
             }}
             onFinishDay={() => {
-              applyAction(session.finishDay(), { bumpRevision: false, resetOverlays: true });
+              applyAction(session.finishDay(), {
+                bumpRevision: false,
+                resetOverlays: true,
+              });
             }}
           />
         ) : null}
@@ -262,59 +283,21 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         />
       </div>
 
-      <footer class="desk-actions">
-        <button
-          type="button"
-          class="action-btn action-neutral"
-          data-testid="flip-btn"
-          disabled={shift.phase !== 'active'}
-          onClick={() => {
-            const outcome = session.flipTuber();
-            setSnapshot(outcome.snapshot);
-            emitAudio(outcome.events);
-          }}
-        >
-          {text.flipButton}
-        </button>
-
-        <button
-          type="button"
-          class={`action-btn action-tool${shift.activeTool === 'bourgeois_peeler' ? ' is-peeler' : ''}`}
-          data-testid="tool-btn"
-          disabled={!peelerUnlocked || shift.phase !== 'active'}
-          onClick={toggleTool}
-        >
-          {peelerUnlocked
-            ? text.toolNames[shift.activeTool]
-            : `${text.toolNames.paring_knife} (${text.lockedDayTwo})`}
-        </button>
-
-        <button
-          type="button"
-          class="action-btn action-chute"
-          data-testid="chute-btn"
-          disabled={shift.phase !== 'active'}
-          onClick={() => {
-            applyAction(session.judgeTuber('chute'));
-            setCitationDismissed(false);
-          }}
-        >
-          {text.chuteButton}
-        </button>
-
-        <button
-          type="button"
-          class="action-btn action-pot"
-          data-testid="pot-btn"
-          disabled={shift.phase !== 'active'}
-          onClick={() => {
-            applyAction(session.judgeTuber('pot'));
-            setCitationDismissed(false);
-          }}
-        >
-          {text.potButton}
-        </button>
-      </footer>
+      <DropZones
+        text={text}
+        disabled={deskBusy}
+        hovered={hoveredZone}
+        acceptedLabel={accepted.label}
+        acceptedKey={accepted.key}
+        onSend={(zone) => {
+          if (!carrying) {
+            sendTuber(zone);
+          }
+        }}
+      />
+      <p class="sr-only" role="status">
+        {accepted.label}
+      </p>
     </main>
   );
 }

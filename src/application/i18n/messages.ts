@@ -11,7 +11,6 @@ export type { Locale };
 
 export interface LocalizedText {
   readonly appTitle: string;
-  readonly terminalSubtitle: string;
   readonly switchLanguageAria: string;
   readonly toggleButtonText: string;
   readonly muteAriaOn: string;
@@ -22,16 +21,21 @@ export interface LocalizedText {
   readonly dayLabel: string;
   readonly quotaLabel: string;
   readonly memoHeading: string;
-  readonly memoButton: string;
+  readonly rulebookAria: string;
+  readonly settingsAria: string;
+  readonly languageLabel: string;
+  readonly soundLabel: string;
   readonly closeLabel: string;
   readonly skinLabel: string;
   readonly wasteLabel: string;
   readonly spotsLabel: string;
   readonly boardHint: string;
+  /** Day-one hint once peeling has started: how to send the potato on. */
+  readonly carryHint: string;
   readonly flipButton: string;
   readonly potButton: string;
   readonly chuteButton: string;
-  readonly lockedDayTwo: string;
+  readonly swapToolAria: (toolName: string) => string;
   readonly dayCompleteHeading: string;
   readonly processedLabel: string;
   readonly earningsLabel: string;

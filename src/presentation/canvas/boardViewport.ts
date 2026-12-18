@@ -9,6 +9,18 @@ export interface TuberViewport {
 }
 
 /**
+ * Board height kept clear for the clipboard in the top corner and the knobs in the bottom corners,
+ * so they don't sit on the potato when the board is short and wide. Keep in step with app.css.
+ */
+export const BOARD_TOP_RESERVE_PX = 84;
+export const BOARD_BOTTOM_RESERVE_PX = 72;
+/**
+ * Share of the tuber square that may still slide under those bands: the potato never fills the
+ * square's outer edges, so its top and bottom tenth are empty board.
+ */
+const TUBER_SQUARE_FILL = 0.8;
+
+/**
  * Computes the single-source-of-truth cutting board and tuber square geometry in CSS pixels.
  */
 export function computeTuberViewport(cssWidth: number, cssHeight: number): TuberViewport {
@@ -17,9 +29,15 @@ export function computeTuberViewport(cssWidth: number, cssHeight: number): Tuber
   const boardY = margin;
   const boardW = Math.max(40, cssWidth - margin * 2);
   const boardH = Math.max(40, cssHeight - margin * 2);
-  const tuberSizePx = Math.max(32, Math.min(boardW * 0.94, boardH * 0.94));
+  const clearH = boardH - BOARD_TOP_RESERVE_PX - BOARD_BOTTOM_RESERVE_PX;
+  const tuberSizePx = Math.max(
+    32,
+    Math.min(boardW * 0.94, boardH * 0.94, Math.max(boardH * 0.6, clearH / TUBER_SQUARE_FILL)),
+  );
   const tuberX = boardX + (boardW - tuberSizePx) * 0.5;
-  const tuberY = boardY + (boardH - tuberSizePx) * 0.5;
+  // Centre the square between the bands, but never push it off the board.
+  const centredY = boardY + BOARD_TOP_RESERVE_PX + (clearH - tuberSizePx) * 0.5;
+  const tuberY = Math.min(boardY + boardH - tuberSizePx, Math.max(boardY, centredY));
 
   return {
     boardX,
