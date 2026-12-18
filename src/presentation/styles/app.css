@@ -1113,6 +1113,11 @@ body,
   border-color: #9ad1e6;
 }
 
+.dev-chip-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 /* The room around the desk changes with the job: Babushka's warm kitchen, then the Ministry booth. */
 body[data-room='ministry'] {
   background: radial-gradient(circle at 50% 20%, #4a4e47 0%, #2d302c 55%, #1a1c1a 100%);

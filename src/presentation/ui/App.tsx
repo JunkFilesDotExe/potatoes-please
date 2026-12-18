@@ -230,6 +230,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           <DevToolbar
             open={devOpen}
             session={session}
+            boardActive={shift.phase === 'active'}
             activeDay={shift.dayNumber}
             activeVariety={shift.currentTuber.variety}
             onClose={() => {

@@ -5,6 +5,8 @@ import type { DeskActionOptions } from './deskAction';
 interface DevToolbarProps {
   readonly open: boolean;
   readonly session: GameSession;
+  /** False once the day is booked: the board shortcuts have no potato to work on. */
+  readonly boardActive: boolean;
   readonly activeDay: number;
   readonly activeVariety: VarietyId;
   readonly onClose: () => void;
@@ -25,6 +27,7 @@ const VARIETY_OPTIONS: readonly { readonly id: VarietyId; readonly label: string
 export function DevToolbar({
   open,
   session,
+  boardActive,
   activeDay,
   activeVariety,
   onClose,
@@ -76,6 +79,7 @@ export function DevToolbar({
               type="button"
               class={`dev-chip-btn${activeVariety === item.id ? ' is-active' : ''}`}
               data-testid={`dev-variety-${item.id}`}
+              disabled={!boardActive}
               onClick={() => {
                 onAction(session.spawnVariety(item.id), { clearCitation: true });
               }}
@@ -93,6 +97,7 @@ export function DevToolbar({
             type="button"
             class="dev-chip-btn"
             data-testid="dev-strip-skin"
+            disabled={!boardActive}
             onClick={() => {
               onAction(session.stripSkin());
             }}
@@ -103,6 +108,7 @@ export function DevToolbar({
             type="button"
             class="dev-chip-btn"
             data-testid="dev-clean-spots"
+            disabled={!boardActive}
             onClick={() => {
               onAction(session.cleanSpots());
             }}
@@ -113,6 +119,7 @@ export function DevToolbar({
             type="button"
             class="dev-chip-btn"
             data-testid="dev-finish-day"
+            disabled={!boardActive}
             onClick={() => {
               onAction(session.finishDay(), { bumpRevision: false, resetOverlays: true });
             }}
