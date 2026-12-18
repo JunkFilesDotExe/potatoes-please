@@ -15,11 +15,21 @@ export interface BoardStrokeSample {
 
 export interface BoardPointerCallbacks {
   readonly isInputBlocked: () => boolean;
-  /** Whether a press held still on the tuber may pick it up to carry it off the board. */
-  readonly canCarry: () => boolean;
+  /**
+   * Whether a press held still at this normalized tuber point may pick the tuber up, i.e. the point
+   * is on the potato itself and the desk is free.
+   */
+  readonly canCarryAt: (normX: number, normY: number) => boolean;
   readonly onStrokeSegment: (sample: BoardStrokeSample) => void;
-  /** Called with viewport (client) coordinates once a held press picks the tuber up. */
-  readonly onCarryStart: (clientX: number, clientY: number) => void;
+  /** A press that may become a pick-up has started; show the hold filling up. */
+  readonly onCarryArm: (clientX: number, clientY: number) => void;
+  /** The armed press turned into a stroke, was released, or picked the tuber up. */
+  readonly onCarryDisarm: () => void;
+  /**
+   * Called with viewport (client) coordinates once a held press picks the tuber up. Returns false
+   * when the tuber can't be lifted right now; the press then stays an ordinary press.
+   */
+  readonly onCarryStart: (clientX: number, clientY: number) => boolean;
   readonly onCarryMove: (clientX: number, clientY: number) => void;
   /** `null` coordinates mean the carry was cancelled rather than released. */
   readonly onCarryEnd: (clientX: number | null, clientY: number | null) => void;
@@ -35,7 +45,7 @@ export interface BoardPointerCallbacks {
 /** How long a press must stay still on the tuber before it picks the tuber up. */
 const CARRY_HOLD_MS = 420;
 /** Movement that turns a fresh press into a peeling stroke instead of a pick-up. */
-const STROKE_START_PX = 6;
+const STROKE_START_PX = 9;
 
 type PressMode = 'pending' | 'stroking' | 'carrying';
 
@@ -44,6 +54,8 @@ interface ActivePointer {
   readonly dragId: number;
   readonly startLocalX: number;
   readonly startLocalY: number;
+  readonly startNormX: number;
+  readonly startNormY: number;
   mode: PressMode;
   holdTimer: number | null;
   lastClientX: number;
@@ -112,6 +124,7 @@ export function attachBoardPointerAdapter(
     if (pointer.holdTimer !== null) {
       window.clearTimeout(pointer.holdTimer);
       pointer.holdTimer = null;
+      callbacks.onCarryDisarm();
     }
   };
 
@@ -139,10 +152,13 @@ export function attachBoardPointerAdapter(
   };
 
   const handlePointerDown = (event: PointerEvent): void => {
-    if (active !== null || callbacks.isInputBlocked()) {
+    if (active !== null || event.button !== 0 || callbacks.isInputBlocked()) {
       return;
     }
     const local = toLocal(event);
+    const rect = canvas.getBoundingClientRect();
+    const viewport = computeTuberViewport(rect.width, rect.height);
+    const norm = canvasPointToTuberNormalized(viewport, local.x, local.y);
     const dragId = nextDragId;
     nextDragId += 1;
     const pointer: ActivePointer = {
@@ -150,6 +166,8 @@ export function attachBoardPointerAdapter(
       dragId,
       startLocalX: local.x,
       startLocalY: local.y,
+      startNormX: norm.x,
+      startNormY: norm.y,
       mode: 'pending',
       holdTimer: null,
       lastClientX: event.clientX,
@@ -167,19 +185,23 @@ export function attachBoardPointerAdapter(
     }
     callbacks.onCursorMove(local.x, local.y, 0, true, true);
 
-    const rect = canvas.getBoundingClientRect();
-    const viewport = computeTuberViewport(rect.width, rect.height);
-    const norm = canvasPointToTuberNormalized(viewport, local.x, local.y);
-    const onTuber = norm.x >= 0 && norm.x <= 1 && norm.y >= 0 && norm.y <= 1;
-    if (onTuber && callbacks.canCarry()) {
+    if (callbacks.canCarryAt(norm.x, norm.y)) {
+      callbacks.onCarryArm(event.clientX, event.clientY);
       pointer.holdTimer = window.setTimeout(() => {
         pointer.holdTimer = null;
-        if (active !== pointer || pointer.mode !== 'pending' || !callbacks.canCarry()) {
+        callbacks.onCarryDisarm();
+        if (
+          active !== pointer ||
+          pointer.mode !== 'pending' ||
+          !callbacks.canCarryAt(pointer.startNormX, pointer.startNormY)
+        ) {
+          return;
+        }
+        if (!callbacks.onCarryStart(pointer.lastClientX, pointer.lastClientY)) {
           return;
         }
         pointer.mode = 'carrying';
         callbacks.onCursorMove(pointer.lastLocalX, pointer.lastLocalY, 0, false, false);
-        callbacks.onCarryStart(pointer.lastClientX, pointer.lastClientY);
       }, CARRY_HOLD_MS);
     }
   };
@@ -196,13 +218,13 @@ export function attachBoardPointerAdapter(
       return;
     }
 
+    active.lastClientX = event.clientX;
+    active.lastClientY = event.clientY;
+
     if (event.pointerType === 'mouse' && event.buttons === 0) {
       releasePointer(event.pointerId);
       return;
     }
-
-    active.lastClientX = event.clientX;
-    active.lastClientY = event.clientY;
 
     if (active.mode === 'carrying') {
       callbacks.onCarryMove(event.clientX, event.clientY);
@@ -238,11 +260,7 @@ export function attachBoardPointerAdapter(
       const speedNormalized = Math.max(0, Math.min(1, speedPxPerMs / 2.2));
       const angleRad = Math.atan2(dy, dx);
 
-      const fromNorm = canvasPointToTuberNormalized(
-        viewport,
-        active.lastLocalX,
-        active.lastLocalY,
-      );
+      const fromNorm = canvasPointToTuberNormalized(viewport, active.lastLocalX, active.lastLocalY);
       const toNorm = canvasPointToTuberNormalized(viewport, local.x, local.y);
 
       active.lastLocalX = local.x;
@@ -287,6 +305,11 @@ export function attachBoardPointerAdapter(
     releasePointer(event.pointerId);
   };
 
+  const handleContextMenu = (event: Event): void => {
+    // Long-press on touch screens opens a context menu, which would interrupt holding the potato.
+    event.preventDefault();
+  };
+
   const handlePointerLeave = (event: PointerEvent): void => {
     if (active === null && event.pointerType === 'mouse') {
       callbacks.onCursorMove(0, 0, 0, false, false);
@@ -296,6 +319,7 @@ export function attachBoardPointerAdapter(
   canvas.addEventListener('pointerdown', handlePointerDown);
   canvas.addEventListener('pointermove', handlePointerMove);
   canvas.addEventListener('pointerleave', handlePointerLeave);
+  canvas.addEventListener('contextmenu', handleContextMenu);
   canvas.addEventListener('lostpointercapture', handleLostPointerCapture);
   window.addEventListener('pointerup', handlePointerUp);
   window.addEventListener('pointercancel', handlePointerCancel);
@@ -307,6 +331,7 @@ export function attachBoardPointerAdapter(
     canvas.removeEventListener('pointerdown', handlePointerDown);
     canvas.removeEventListener('pointermove', handlePointerMove);
     canvas.removeEventListener('pointerleave', handlePointerLeave);
+    canvas.removeEventListener('contextmenu', handleContextMenu);
     canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
     window.removeEventListener('pointerup', handlePointerUp);
     window.removeEventListener('pointercancel', handlePointerCancel);
