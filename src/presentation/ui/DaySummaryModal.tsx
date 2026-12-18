@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { LocalizedText } from '../../application/i18n/messages';
 import type { EveningState } from '../../application/session/gameSession';
 import type { BlueprintId } from '../../domain/economy/blueprints';
@@ -44,6 +44,16 @@ export function DaySummaryModal({
   onRestart,
 }: DaySummaryModalProps) {
   const [atDesk, setAtDesk] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const open = shift.phase === 'day_complete' && evening !== null;
+
+  // The books open over the board the player was just working at; start keyboard users there.
+  useEffect(() => {
+    if (open) {
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
   if (shift.phase !== 'day_complete' || evening === null) {
     return null;
   }
@@ -101,9 +111,11 @@ export function DaySummaryModal({
             size={56}
           />
           <div class="summary-heading-group">
-            <span class="memo-stamp">
-              {text.dayLabel} {shift.dayNumber} · {text.dayCompleteHeading}
-            </span>
+            <h2 class="summary-title" ref={titleRef} tabIndex={-1}>
+              <span class="memo-stamp">
+                {text.dayLabel} {shift.dayNumber} · {text.dayCompleteHeading}
+              </span>
+            </h2>
             <p class="summary-verdict">
               {text.shiftVerdict(shift.directive.inspector, shift.citationsIssued)}
             </p>

@@ -584,6 +584,15 @@ body,
   min-width: 0;
 }
 
+.summary-title {
+  margin: 0;
+  font-size: inherit;
+}
+
+.summary-title:focus {
+  outline: none;
+}
+
 .summary-verdict {
   margin: 5px 0 0;
   font-size: 0.8rem;
