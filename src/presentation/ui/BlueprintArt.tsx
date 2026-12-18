@@ -39,6 +39,30 @@ function drawBlueprint(id: BlueprintId) {
           <path d="M32 26 L35 34 L44 34 L37 39 L40 48 L32 43 L24 48 L27 39 L20 34 L29 34 Z" />
         </>
       );
+    case 'soaking_tub':
+      return (
+        <>
+          <ellipse cx="32" cy="24" rx="24" ry="6" />
+          <path d="M8 24 L13 52 Q32 58 51 52 L56 24" />
+          <path d="M14 32 Q20 29 26 32 T38 32 T50 32" stroke-dasharray="3 2" />
+          <ellipse cx="24" cy="40" rx="6" ry="4" />
+          <ellipse cx="39" cy="43" rx="5" ry="3.5" />
+          <path d="M4 22 L8 24 M60 22 L56 24" />
+        </>
+      );
+    case 'peeler_drum':
+      return (
+        <>
+          <circle cx="32" cy="34" r="18" />
+          <circle cx="32" cy="34" r="3" />
+          <path
+            d="M32 16 L32 52 M14 34 L50 34 M21 23 L43 45 M43 23 L21 45"
+            stroke-dasharray="2 3"
+          />
+          <path d="M24 6 L40 6 L36 16 L28 16 Z" />
+          <path d="M22 49 L14 60 M42 49 L50 60 M10 60 L54 60" />
+        </>
+      );
   }
 }
 

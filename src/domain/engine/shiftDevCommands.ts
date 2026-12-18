@@ -13,7 +13,7 @@ export function spawnVarietyInShift(state: ShiftState, variety: VarietyId): Shif
     state: {
       ...state,
       phase: 'active',
-      currentTuber: spawnTuberOfVariety(variety, tuberSeed),
+      currentTuber: spawnTuberOfVariety(variety, tuberSeed, state.loadout),
       tuberIndex: nextIndex,
     },
     events: [],

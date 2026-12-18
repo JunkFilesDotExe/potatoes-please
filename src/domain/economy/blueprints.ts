@@ -6,7 +6,9 @@ export type BlueprintId =
   | 'bourgeois_peeler'
   | 'honed_knife'
   | 'inspection_lamp'
-  | 'shock_worker_badge';
+  | 'shock_worker_badge'
+  | 'soaking_tub'
+  | 'peeler_drum';
 
 export interface BlueprintSpec {
   readonly id: BlueprintId;
@@ -23,6 +25,8 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, BlueprintSpec>> = {
   honed_knife: { id: 'honed_knife', price: 50, firstEvening: 2, dailyUpkeep: 0 },
   inspection_lamp: { id: 'inspection_lamp', price: 90, firstEvening: 2, dailyUpkeep: 0 },
   shock_worker_badge: { id: 'shock_worker_badge', price: 120, firstEvening: 3, dailyUpkeep: 0 },
+  soaking_tub: { id: 'soaking_tub', price: 100, firstEvening: 3, dailyUpkeep: 6 },
+  peeler_drum: { id: 'peeler_drum', price: 340, firstEvening: 4, dailyUpkeep: 18 },
 };
 
 /** Catalog order: the order cards are listed in when nothing else decides. */
@@ -31,6 +35,8 @@ export const BLUEPRINT_IDS: readonly BlueprintId[] = [
   'honed_knife',
   'inspection_lamp',
   'shock_worker_badge',
+  'soaking_tub',
+  'peeler_drum',
 ];
 
 /** Extra pay per clean tuber that the shock-worker badge brings. */

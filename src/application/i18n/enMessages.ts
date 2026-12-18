@@ -124,6 +124,16 @@ export const EN_MESSAGES: LocalizedText = {
       effect: `+${formatCredits('en', SHOCK_WORKER_PAY_BONUS)} for every clean potato.`,
       flavor: 'Pinned on in a two-minute ceremony. Do not lose it.',
     },
+    soaking_tub: {
+      name: 'Soaking Tub',
+      effect: 'Potatoes arrive soaked: most of the mud is gone, caked spots still need a scrape.',
+      flavor: 'A zinc tub from the bathhouse. The water is changed on Thursdays.',
+    },
+    peeler_drum: {
+      name: 'Peeler Drum',
+      effect: 'Grinds most of the skin off, and a little flesh. Eyes and bruises are left for the knife.',
+      flavor: 'Converted from a cement mixer. Best not to ask whose.',
+    },
   },
   flipButton: 'Flip',
   potButton: 'To Pot',

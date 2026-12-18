@@ -109,7 +109,7 @@ export function startDay(
   const directive = getDayDirective(dayNumber);
   // Requisitioned kit belongs to the Ministry; Babushka's kitchen runs on her own knife.
   const loadout = directive.inspector === 'ministry' ? requested : BASE_LOADOUT;
-  const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive);
+  const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive, loadout);
   const availableTools = listAvailableTools(directive, loadout);
   const activeTool = availableTools[0] ?? 'paring_knife';
 
@@ -268,7 +268,13 @@ export function judgeCurrentTuber(
     });
   } else {
     nextTuberIndex += 1;
-    nextTuber = spawnNextTuber(state.seed, state.dayNumber, nextTuberIndex, state.directive);
+    nextTuber = spawnNextTuber(
+      state.seed,
+      state.dayNumber,
+      nextTuberIndex,
+      state.directive,
+      state.loadout,
+    );
   }
 
   return {
