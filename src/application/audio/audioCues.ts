@@ -130,7 +130,9 @@ export function mapDomainEventsToAudioCues(
       case 'CitationIssued': {
         if (!citationStamped) {
           citationStamped = true;
-          cues.push({ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 });
+          // The line's own mistakes stamp quietly, under the sounds of the desk.
+          const gain = event.source === 'line' ? 0.35 : 0.9;
+          cues.push({ kind: 'sfx', sfx: 'citation_stamp', gain });
         }
         break;
       }

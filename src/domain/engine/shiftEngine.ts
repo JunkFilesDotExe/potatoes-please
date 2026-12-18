@@ -55,6 +55,7 @@ export type DomainEvent =
     }
   | {
       readonly type: 'CitationIssued';
+      readonly source: 'desk' | 'line';
       readonly citation: CitationDetail;
       readonly totalCitations: number;
     }
@@ -275,6 +276,7 @@ export function judgeCurrentTuber(
   judgment.citations.forEach((citation, i) => {
     events.push({
       type: 'CitationIssued',
+      source: 'desk',
       citation,
       totalCitations: state.citationsIssued + i + 1,
     });

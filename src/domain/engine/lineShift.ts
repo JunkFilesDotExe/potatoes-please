@@ -73,7 +73,7 @@ export function recordLineDeliveries(
     let running = next.citationsIssued - judgment.citations.length;
     for (const citation of judgment.citations) {
       running += 1;
-      events.push({ type: 'CitationIssued', citation, totalCitations: running });
+      events.push({ type: 'CitationIssued', source: 'line', citation, totalCitations: running });
     }
   }
   return { state: next, events };

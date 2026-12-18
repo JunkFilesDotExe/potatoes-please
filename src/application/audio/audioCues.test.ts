@@ -87,11 +87,13 @@ describe('mapDomainEventsToAudioCues', () => {
       },
       {
         type: 'CitationIssued',
+        source: 'desk',
         citation: { code: 'dirty_tuber', actual: 0.5, limit: 0.1, penalty: 4 },
         totalCitations: 1,
       },
       {
         type: 'CitationIssued',
+        source: 'desk',
         citation: { code: 'unpeeled_skin', actual: 1, limit: 0.08, penalty: 4 },
         totalCitations: 2,
       },
@@ -111,6 +113,40 @@ describe('mapDomainEventsToAudioCues', () => {
       { kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 },
       { kind: 'sfx', sfx: 'day_complete', gain: 0.9 },
       { kind: 'music', action: 'duck_brief' },
+    ]);
+  });
+
+  it('keeps the line under the desk: quiet drops and stamps, a clank when a jam clears', () => {
+    const summary = summarizeTuber(generateTuber('russet', 5, 32));
+    const cues = mapDomainEventsToAudioCues([
+      {
+        type: 'TuberJudged',
+        source: 'line',
+        dayNumber: 7,
+        judgment: {
+          decision: 'pot',
+          passed: false,
+          citations: [{ code: 'unpeeled_skin', actual: 0.2, limit: 0.03, penalty: 8 }],
+          payDelta: -8,
+          inspectorMood: 'unimpressed',
+          summary,
+        },
+        quotaCompleted: 3,
+        quotaTarget: 27,
+      },
+      {
+        type: 'CitationIssued',
+        source: 'line',
+        citation: { code: 'unpeeled_skin', actual: 0.2, limit: 0.03, penalty: 8 },
+        totalCitations: 1,
+      },
+      { type: 'JamCleared', nodeId: 2 },
+      { type: 'TuberArrived', variety: 'russet' },
+    ]);
+    expect(cues).toEqual([
+      { kind: 'sfx', sfx: 'pot_plop', gain: 0.3 },
+      { kind: 'sfx', sfx: 'citation_stamp', gain: 0.35 },
+      { kind: 'sfx', sfx: 'chute_clank', gain: 0.7 },
     ]);
   });
 
