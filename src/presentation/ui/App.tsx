@@ -276,6 +276,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             onClose={() => {
               setJamNode(null);
             }}
+            onFocusLost={() => {
+              headingRef.current?.focus({ preventScroll: true });
+            }}
           />
         ) : null}
 

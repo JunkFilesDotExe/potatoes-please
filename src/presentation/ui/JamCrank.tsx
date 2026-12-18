@@ -26,19 +26,45 @@ interface JamCrankProps {
   readonly onCues: (cues: readonly AudioCueCommand[]) => void;
   readonly onCleared: () => void;
   readonly onClose: () => void;
+  /** Called on the way out when the control that opened the crank is gone, e.g. a cleared jam. */
+  readonly onFocusLost: () => void;
 }
 
 /**
  * A close look at a jammed machine with a crank on its side. Each press turns it a quarter; the
  * last one frees the machine. The line's clock keeps running meanwhile.
  */
-export function JamCrank({ text, kind, onCues, onCleared, onClose }: JamCrankProps) {
+export function JamCrank({ text, kind, onCues, onCleared, onClose, onFocusLost }: JamCrankProps) {
   const [turned, setTurned] = useState(0);
   const crankRef = useRef<HTMLButtonElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const closeLatest = useRef(onClose);
+  closeLatest.current = onClose;
+  const focusLostLatest = useRef(onFocusLost);
+  focusLostLatest.current = onFocusLost;
   const blueprint = STATION_BLUEPRINT[kind];
 
+  // Focus moves to the crank, and back to whatever opened it when the crank goes away.
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     crankRef.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        closeLatest.current();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (
+        opener?.isConnected === true &&
+        !(opener instanceof HTMLButtonElement && opener.disabled)
+      ) {
+        opener.focus({ preventScroll: true });
+      } else {
+        focusLostLatest.current();
+      }
+    };
   }, []);
 
   return (
@@ -48,8 +74,11 @@ export function JamCrank({ text, kind, onCues, onCleared, onClose }: JamCrankPro
       aria-modal="true"
       aria-labelledby="jam-crank-title"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose();
+        // Two controls: Tab just swaps between them, so focus never leaves the dialog.
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          const next = document.activeElement === crankRef.current ? closeRef : crankRef;
+          next.current?.focus();
         }
       }}
     >
@@ -59,6 +88,7 @@ export function JamCrank({ text, kind, onCues, onCleared, onClose }: JamCrankPro
             {text.line.crankTitle}: {text.blueprints[blueprint].name}
           </h2>
           <button
+            ref={closeRef}
             type="button"
             class="citation-dismiss"
             aria-label={text.closeLabel}
