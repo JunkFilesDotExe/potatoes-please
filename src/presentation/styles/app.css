@@ -1785,3 +1785,20 @@ body[data-room] #app {
     transition: none;
   }
 }
+
+/* On the narrowest phones the desk's queue count alone stands for the desk. */
+@media (max-width: 380px) {
+  .line-desk-label {
+    display: none;
+  }
+
+  .line-machine {
+    width: 32px;
+    height: 32px;
+  }
+
+  .line-machine .blueprint-art {
+    width: 25px;
+    height: 25px;
+  }
+}
