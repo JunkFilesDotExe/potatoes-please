@@ -50,7 +50,7 @@ export function serviceWorkerPlugin(entry: string): Plugin {
           copyPublicDir: false,
           sourcemap: false,
           lib: {
-            entry,
+            entry: resolve(config.root, entry),
             formats: ['iife'],
             name: 'potatoesServiceWorker',
             fileName: () => 'sw.js',
