@@ -89,7 +89,7 @@ export const RU_MESSAGES: LocalizedText = {
   evening: {
     bonusLabel: 'Премия за чистую смену',
     bunkLabel: 'Койка и столовая',
-    machinesLabel: 'Обслуживание машин',
+    machinesLabel: 'Обслуживание оборудования',
     carriedLabel: 'Остаток с прошлого дня',
     balanceLabel: 'На счету',
     toDesk: 'К окну снабжения',
@@ -99,6 +99,7 @@ export const RU_MESSAGES: LocalizedText = {
     notEnough: 'Не хватает средств',
     onePerEvening: 'Одна заявка за вечер',
     issuedMark: 'ВЫДАНО',
+    upkeep: (amount) => `Обслуживание ${formatCredits('ru', amount)} в день`,
     skip: (nextDay) => `Ничего не брать, начать день ${String(nextDay)}`,
     kitHeading: 'Ваше снаряжение',
   },
@@ -122,6 +123,16 @@ export const RU_MESSAGES: LocalizedText = {
       name: 'Значок ударника',
       effect: `+${formatCredits('ru', SHOCK_WORKER_PAY_BONUS)} за каждую чистую картофелину.`,
       flavor: 'Вручён на двухминутной церемонии. Не потеряйте.',
+    },
+    soaking_tub: {
+      name: 'Корыто для замачивания',
+      effect: 'Картошка поступает отмокшей: грязь почти сошла, засохшие комья придётся соскрести.',
+      flavor: 'Цинковое корыто из бани. Воду меняют по четвергам.',
+    },
+    peeler_drum: {
+      name: 'Барабанная картофелечистка',
+      effect: 'Сдирает почти всю кожуру и немного мякоти. Глазки и пятна достаются ножу.',
+      flavor: 'Переделана из бетономешалки. Чьей, лучше не спрашивать.',
     },
   },
   flipButton: 'Перевернуть',

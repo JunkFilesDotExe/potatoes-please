@@ -9,6 +9,9 @@ export interface ShiftLoadout {
   readonly honedKnife: boolean;
   readonly inspectionLamp: boolean;
   readonly payBonusPerCleanTuber: number;
+  /** Kitchen helpers that work each potato before it reaches the desk. */
+  readonly soakingTub: boolean;
+  readonly peelerDrum: boolean;
 }
 
 export const BASE_LOADOUT: ShiftLoadout = {
@@ -16,6 +19,8 @@ export const BASE_LOADOUT: ShiftLoadout = {
   honedKnife: false,
   inspectionLamp: false,
   payBonusPerCleanTuber: 0,
+  soakingTub: false,
+  peelerDrum: false,
 };
 
 /**
@@ -28,5 +33,7 @@ export function createLoadout(blueprints: readonly BlueprintId[]): ShiftLoadout 
     honedKnife: owns('honed_knife'),
     inspectionLamp: owns('inspection_lamp'),
     payBonusPerCleanTuber: owns('shock_worker_badge') ? SHOCK_WORKER_PAY_BONUS : 0,
+    soakingTub: owns('soaking_tub'),
+    peelerDrum: owns('peeler_drum'),
   };
 }

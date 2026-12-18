@@ -75,7 +75,14 @@ export function RequisitionDesk({
                 <p class="blueprint-effect">{words.effect}</p>
                 <p class="blueprint-flavor">{words.flavor}</p>
                 <div class="blueprint-footer">
-                  <span class="blueprint-price">{text.formatCredits(BLUEPRINTS[id].price)}</span>
+                  <span class="blueprint-price">
+                    {text.formatCredits(BLUEPRINTS[id].price)}
+                    {BLUEPRINTS[id].dailyUpkeep > 0 ? (
+                      <small class="blueprint-upkeep">
+                        {text.evening.upkeep(BLUEPRINTS[id].dailyUpkeep)}
+                      </small>
+                    ) : null}
+                  </span>
                   {issued ? (
                     <span class="blueprint-issued">{text.evening.issuedMark}</span>
                   ) : requisitioned !== null ? (

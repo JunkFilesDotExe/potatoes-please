@@ -1,6 +1,5 @@
 import { BASE_LOADOUT, type ShiftLoadout } from '../economy/loadout';
 import { flipTuber, type TuberSide, type TuberState } from '../potato/tuberBuffer';
-import { generateTuber } from '../potato/tuberGenerator';
 import { summarizeTuber, type TuberSummary } from '../potato/tuberMetrics';
 import type { VarietyId } from '../potato/variety';
 import { getDayDirective, type DirectiveSet, type InspectorMood } from '../rules/directives';
@@ -16,7 +15,7 @@ import {
   type ToolId,
   type ToolStroke,
 } from '../tools/peelTool';
-import { createSeededRng, nextSeededInt } from './prng';
+import { spawnNextTuber } from './tuberSpawner';
 
 export type ShiftPhase = 'active' | 'day_complete';
 
@@ -89,19 +88,6 @@ export interface ShiftCommandResult {
   readonly events: readonly DomainEvent[];
 }
 
-function spawnNextTuber(
-  seed: number,
-  dayNumber: number,
-  tuberIndex: number,
-  directive: DirectiveSet,
-): TuberState {
-  const tuberSeed = seed + dayNumber * 1009 + tuberIndex * 131;
-  const rng = createSeededRng(tuberSeed);
-  const poolIndex = nextSeededInt(rng, 0, directive.varietyPool.length);
-  const variety = directive.varietyPool[poolIndex] ?? 'russet';
-  return generateTuber(variety, tuberSeed);
-}
-
 function listAvailableTools(directive: DirectiveSet, loadout: ShiftLoadout): readonly ToolId[] {
   const tools = [...directive.unlockedTools];
   for (const tool of loadout.extraTools) {
@@ -123,7 +109,7 @@ export function startDay(
   const directive = getDayDirective(dayNumber);
   // Requisitioned kit belongs to the Ministry; Babushka's kitchen runs on her own knife.
   const loadout = directive.inspector === 'ministry' ? requested : BASE_LOADOUT;
-  const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive);
+  const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive, loadout);
   const availableTools = listAvailableTools(directive, loadout);
   const activeTool = availableTools[0] ?? 'paring_knife';
 
@@ -282,7 +268,13 @@ export function judgeCurrentTuber(
     });
   } else {
     nextTuberIndex += 1;
-    nextTuber = spawnNextTuber(state.seed, state.dayNumber, nextTuberIndex, state.directive);
+    nextTuber = spawnNextTuber(
+      state.seed,
+      state.dayNumber,
+      nextTuberIndex,
+      state.directive,
+      state.loadout,
+    );
   }
 
   return {

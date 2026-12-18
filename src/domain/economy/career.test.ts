@@ -89,6 +89,26 @@ describe('requisition desk', () => {
     expect(orders.size).toBeGreaterThan(1);
   });
 
+  it('offers the kitchen helpers from their first evenings, and charges their upkeep', () => {
+    const offered = (day: number): Set<string> => {
+      const seen = new Set<string>();
+      for (let seed = 0; seed < 40; seed += 1) {
+        draftBlueprints(seed, day, NEW_CAREER).forEach((id) => seen.add(id));
+      }
+      return seen;
+    };
+    expect(offered(2).has('soaking_tub')).toBe(false);
+    expect(offered(3).has('soaking_tub')).toBe(true);
+    expect(offered(3).has('peeler_drum')).toBe(false);
+    expect(offered(4).has('peeler_drum')).toBe(true);
+
+    const { ledger } = closeDayBooks(ministryDay, {
+      balance: 0,
+      blueprints: ['soaking_tub', 'peeler_drum', 'honed_knife'],
+    });
+    expect(ledger.machineUpkeep).toBe(6 + 18);
+  });
+
   it('never offers what the player owns', () => {
     const career = { balance: 500, blueprints: ['bourgeois_peeler' as const] };
     for (const day of [2, 3, 4]) {
@@ -116,6 +136,12 @@ describe('requisition desk', () => {
       honedKnife: false,
       inspectionLamp: true,
       payBonusPerCleanTuber: 3,
+      soakingTub: false,
+      peelerDrum: false,
+    });
+    expect(createLoadout(['soaking_tub', 'peeler_drum'])).toMatchObject({
+      soakingTub: true,
+      peelerDrum: true,
     });
   });
 });

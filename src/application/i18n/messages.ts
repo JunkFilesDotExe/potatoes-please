@@ -60,6 +60,8 @@ export interface LocalizedText {
     readonly notEnough: string;
     readonly onePerEvening: string;
     readonly issuedMark: string;
+    /** A machine's daily running cost, printed under its price. */
+    readonly upkeep: (amount: number) => string;
     readonly skip: (nextDay: number) => string;
     readonly kitHeading: string;
   };

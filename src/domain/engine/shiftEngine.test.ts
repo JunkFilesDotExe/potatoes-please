@@ -114,6 +114,19 @@ describe('shiftEngine', () => {
     expect(kitchen.availableTools).toEqual(['paring_knife']);
   });
 
+  it('sends every potato of a Ministry day through the kitchen helpers', () => {
+    const helpers = createLoadout(['soaking_tub', 'peeler_drum']);
+    let state = startDay(4, 31, helpers).state;
+    for (let i = 0; i < 3; i += 1) {
+      const summary = summarizeTuber(state.currentTuber);
+      expect(summary.front.skinRemainingRatio).toBeLessThan(0.3);
+      expect(summary.back.skinRemainingRatio).toBeLessThan(0.3);
+      state = judgeCurrentTuber(peelTuberCompletely(state), 'pot').state;
+    }
+    const kitchen = startDay(1, 31, helpers).state;
+    expect(summarizeTuber(kitchen.currentTuber).skinRemainingRatio).toBe(1);
+  });
+
   it('wastes less flesh peeling a whole potato fast with the honed knife', () => {
     const rasterPeel = (start: ShiftState): number => {
       let state = start;
