@@ -27,9 +27,9 @@ src/
     session/      # Pure GameSession orchestrating ShiftState and localization (no DOM/Preact)
   presentation/   # Adapters subscribing to snapshots and DomainEvents
     canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
-    input/        # Touch-safe Pointer Events + coalesced stroke adapter
+    input/        # Touch-safe Pointer Events: coalesced peeling strokes and hold-to-carry
     portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
-    ui/           # Preact HUD, DirectiveMemoDrawer, CitationSlip, DaySummaryModal, DevToolbar, controls
+    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, ledger, DevToolbar
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # Web Audio playback: sample-accurate music loops, hard cut, drop-to-loop handoff, tactile SFX
 tools/
@@ -80,7 +80,9 @@ Run every applicable check after the final edit on a branch (never report a chec
 - **Visual & interactive checks (when a browser tool or headless Chromium/Chrome is available):**
   - Test mobile (`390×844`, touch enabled) and desktop viewports with zero console errors, zero uncaught exceptions, and zero unintended page overflow.
   - Exercise live RU/EN switching, canvas peeling/carving strokes, flipping, and manual Pot/Chute grading.
+  - Run the human-attention pass below on every screenshot of normal play.
   - Inspect captured screenshots for visual clarity, contrast, and clipping; when running in an agentic environment that supports subagents, prefer delegating screenshot inspection to a separate QA subagent so raw images do not bloat main working context.
+- **Human-attention pass (UI changes):** Ask where the eye lands first; it must be the potato. In normal play the screen holds only the inspector's face and words, the board with the potato, the day's clipboard, the board knobs, and the pot and reject chute. Every control is an object on the desk, and settings sit behind the corner gear. No explanatory subtitles, button bars or live percentages and counters: exact numbers appear only on post-judgment slips, the day ledger and `?dev=1`. Reject anything that reads like a dashboard.
 - **Audio checks:** Rebuild assets with `python tools/audio/export_assets.py --out-dir public/audio --wav-dir <scratch>` (needs `numpy`, `scipy`, `soundfile` and `ffmpeg`), then run `python tools/audio/test_seams.py --wav-dir <scratch> --asset-dir public/audio` to verify loop seams on the renders, decoded headroom, decoded alignment and loop seams of the encoded music, the slam-plus-drop mix and SFX loudness order. Rendering is deterministic, so unchanged scripts reproduce identical WAVs. Listen to rendered `.wav`/`.ogg` outputs directly when native audio inspection is available, verifying mix balance, groove, timbre, and seams before exporting final tracks.
 - **Engine constants:** the sample rate and loop end samples in `src/presentation/audio/audioEngine.ts` must match the track scripts' `SR`, `LOOP_END_SAMPLE` and `DROP_END_SAMPLE`; `test_seams.py` reads them from the engine and fails on drift, and takes the mix gains from there too.
 
