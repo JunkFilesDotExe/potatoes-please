@@ -3,8 +3,9 @@ import {
   audioForFormat,
   cacheAudioMessage,
   cachePrefixFor,
-  readCacheAudioMessage,
+  readWorkerMessage,
   routeRequest,
+  SKIP_WAITING_MESSAGE,
   staleCaches,
 } from './precachePlan';
 
@@ -24,12 +25,13 @@ describe('precache plan', () => {
     ]);
   });
 
-  it('understands only a well-formed request to cache the audio', () => {
-    expect(readCacheAudioMessage(cacheAudioMessage('m4a'))).toBe('m4a');
-    expect(readCacheAudioMessage({ type: 'cache-audio', format: 'mp3' })).toBeNull();
-    expect(readCacheAudioMessage({ type: 'something-else', format: 'ogg' })).toBeNull();
-    expect(readCacheAudioMessage('cache-audio')).toBeNull();
-    expect(readCacheAudioMessage(null)).toBeNull();
+  it('understands only well-formed messages', () => {
+    expect(readWorkerMessage(cacheAudioMessage('m4a'))).toEqual(cacheAudioMessage('m4a'));
+    expect(readWorkerMessage({ type: 'skip-waiting' })).toEqual(SKIP_WAITING_MESSAGE);
+    expect(readWorkerMessage({ type: 'cache-audio', format: 'mp3' })).toBeNull();
+    expect(readWorkerMessage({ type: 'something-else', format: 'ogg' })).toBeNull();
+    expect(readWorkerMessage('cache-audio')).toBeNull();
+    expect(readWorkerMessage(null)).toBeNull();
   });
 });
 

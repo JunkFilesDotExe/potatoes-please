@@ -7,17 +7,31 @@ export interface CacheAudioMessage {
   readonly format: AudioFormat;
 }
 
+/** What the page sends a version that was already waiting at startup, so it takes over now. */
+export interface SkipWaitingMessage {
+  readonly type: 'skip-waiting';
+}
+
+export type WorkerMessage = CacheAudioMessage | SkipWaitingMessage;
+
 export function cacheAudioMessage(format: AudioFormat): CacheAudioMessage {
   return { type: 'cache-audio', format };
 }
 
-/** Reads a message from the page, or null when it isn't a request to cache the audio. */
-export function readCacheAudioMessage(data: unknown): AudioFormat | null {
+export const SKIP_WAITING_MESSAGE: SkipWaitingMessage = { type: 'skip-waiting' };
+
+/** Reads a message from the page, or null when it isn't one the worker understands. */
+export function readWorkerMessage(data: unknown): WorkerMessage | null {
   if (typeof data !== 'object' || data === null) {
     return null;
   }
   const { type, format } = data as Readonly<Record<string, unknown>>;
-  return type === 'cache-audio' && (format === 'ogg' || format === 'm4a') ? format : null;
+  if (type === 'skip-waiting') {
+    return SKIP_WAITING_MESSAGE;
+  }
+  return type === 'cache-audio' && (format === 'ogg' || format === 'm4a')
+    ? cacheAudioMessage(format)
+    : null;
 }
 
 /**

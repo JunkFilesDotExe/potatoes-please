@@ -2,7 +2,7 @@
 import {
   audioForFormat,
   cachePrefixFor,
-  readCacheAudioMessage,
+  readWorkerMessage,
   routeRequest,
   staleCaches,
   type AudioFormat,
@@ -108,7 +108,7 @@ worker.addEventListener('install', (event) => {
   event.waitUntil(cacheShell());
 });
 
-// A new version waits until every open game has closed, so a running shift never swaps code.
+// A new version waits until a fresh start asks it to take over, so a running shift keeps its code.
 worker.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
@@ -122,9 +122,11 @@ worker.addEventListener('activate', (event) => {
 });
 
 worker.addEventListener('message', (event) => {
-  const format = readCacheAudioMessage(event.data);
-  if (format !== null) {
-    event.waitUntil(cacheAudio(format));
+  const message = readWorkerMessage(event.data);
+  if (message?.type === 'cache-audio') {
+    event.waitUntil(cacheAudio(message.format));
+  } else if (message?.type === 'skip-waiting') {
+    event.waitUntil(worker.skipWaiting());
   }
 });
 
