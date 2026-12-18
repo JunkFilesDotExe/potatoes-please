@@ -45,6 +45,12 @@ function contextOf(state: ShiftState): LineContext {
 }
 
 /**
+ * The share of the piece rate paid for a potato the line sorted on its own. The Ministry pays for
+ * hands on the knife; a machine's potato counts toward the quota all the same.
+ */
+export const LINE_PAY_SHARE = 0.6;
+
+/**
  * Books the potatoes the line put straight into the pot or the chute. The machines' calls are
  * graded like the player's, but they don't sway the inspector's mood or the player's streak.
  */
@@ -56,13 +62,16 @@ export function recordLineDeliveries(
   const events: DomainEvent[] = [];
   for (const delivery of deliveries) {
     const { tuber } = delivery.item;
-    const judgment = evaluateInspection(
+    const graded = evaluateInspection(
       tuber.variety,
       summarizeTuber(tuber),
       delivery.bin,
       next.directive,
       { payBonusPerCleanTuber: next.loadout.payBonusPerCleanTuber },
     );
+    const judgment = graded.passed
+      ? { ...graded, payDelta: Math.round(graded.payDelta * LINE_PAY_SHARE) }
+      : graded;
     const quotaCompleted = next.quotaCompleted + (judgment.passed ? 1 : 0);
     next = {
       ...next,

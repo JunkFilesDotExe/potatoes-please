@@ -3,7 +3,7 @@ import { BASE_LOADOUT, type ShiftLoadout } from '../economy/loadout';
 import type { StationKind } from '../factory/productionLine';
 import { summarizeTuber } from '../potato/tuberMetrics';
 import { LINE_SHIFT_FIRST_DAY, LINE_SHIFT_SECONDS } from '../rules/directives';
-import { clearLineJam, tickShift } from './lineShift';
+import { clearLineJam, LINE_PAY_SHARE, tickShift } from './lineShift';
 import { judgeCurrentTuber, startDay, type DomainEvent, type ShiftState } from './shiftEngine';
 
 function withStations(stations: readonly StationKind[]): ShiftLoadout {
@@ -78,9 +78,18 @@ describe('line shifts', () => {
     const fromLine = events.filter(
       (event) => event.type === 'TuberJudged' && event.source === 'line',
     );
-    expect(fromLine.length).toBeGreaterThan(4);
+    expect(fromLine.length).toBeGreaterThan(10);
     expect(state.lineJudged).toBe(fromLine.length);
-    expect(state.quotaCompleted).toBeGreaterThan(0);
+    const linePay = Math.round(opened.directive.payPerCleanTuber * LINE_PAY_SHARE);
+    let linePasses = 0;
+    for (const event of fromLine) {
+      if (event.type === 'TuberJudged' && event.judgment.passed) {
+        linePasses += 1;
+        expect(event.judgment.payDelta).toBe(linePay);
+      }
+    }
+    expect(linePasses).toBeGreaterThan(fromLine.length * 0.9);
+    expect(state.quotaCompleted).toBe(linePasses);
     expect(idle.state.lineJudged).toBeLessThan(state.lineJudged);
   });
 

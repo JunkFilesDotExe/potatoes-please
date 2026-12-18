@@ -142,7 +142,7 @@ export const EN_MESSAGES: LocalizedText = {
     },
     optical_filter: {
       name: 'Optical Filter',
-      effect: 'Sends clean potatoes straight to the pot and green ones to the chute. The rest come to you.',
+      effect: 'Sends clean potatoes to the pot and green ones to the chute, at a lower piece rate. The rest come to you.',
       flavor: 'A photocell and a flap. It has never been wrong, according to its own report.',
     },
     recirculator: {
