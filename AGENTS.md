@@ -29,7 +29,7 @@ src/
     canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
     input/        # Touch-safe Pointer Events: coalesced peeling strokes and hold-to-carry
     portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
-    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, ledger, conscription scene, DevToolbar
+    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, evening ledger, requisition desk, conscription scene, DevToolbar
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # Web Audio playback: sample-accurate music loops, hard cut, drop-to-loop handoff, tactile SFX
 tools/
