@@ -25,6 +25,11 @@ const MUSIC_LOOP_END_SAMPLE: Readonly<Record<MusicTrackId, number>> = {
 /** One-shot stem that lands with the draft slam and hands off on the beat to the Ministry loop. */
 const DRAFT_DROP_CLIP = 'track2_draft_drop';
 const DRAFT_DROP_END_SAMPLE = 529200;
+/** The slam plays at full voice gain on the drop's first sample (headroom checked in tools/audio). */
+const DRAFT_SLAM_GAIN = 1;
+
+/** Everything the conscription scene plays, fetched before the last kitchen potato is judged. */
+const CONSCRIPTION_CLIPS = ['door_knock', 'draft_slam', DRAFT_DROP_CLIP, 'track2_ministry'] as const;
 
 /** Lead time so a drop and the loop it hands off to are both scheduled in the future, never late. */
 const SCHEDULE_LEAD_S = 0.05;
@@ -61,8 +66,8 @@ export interface AudioEngine {
 
 /**
  * Web Audio playback engine with mobile gesture unlock, OGG/M4A selection, SFX throttling,
- * sample-accurate music loops, a click-free hard cut, and a drop stem that hands off on the beat to
- * the Ministry loop. The conscription scene that uses the last two is not wired yet.
+ * sample-accurate music loops, a click-free hard cut, and the draft notice landing: the slam and a
+ * drop stem start on the same sample, and the stem hands off on the beat to the Ministry loop.
  */
 export function createAudioEngine(): AudioEngine {
   const format = detectPreferredFormat();
@@ -212,15 +217,27 @@ export function createAudioEngine(): AudioEngine {
     activeMusicTrack = 'track2_ministry';
     const generation = musicGeneration;
 
-    void Promise.all([loadBuffer(DRAFT_DROP_CLIP), loadBuffer('track2_ministry')]).then(([drop, loop]) => {
+    void Promise.all([
+      loadBuffer(DRAFT_DROP_CLIP),
+      loadBuffer('track2_ministry'),
+      loadBuffer('draft_slam'),
+    ]).then(([drop, loop, slam]) => {
       if (disposed || ctx === null || generation !== musicGeneration) {
         return;
+      }
+      const dropStart = ctx.currentTime + SCHEDULE_LEAD_S;
+      if (slam !== null && sfxGain !== null && !muted) {
+        const slamSource = ctx.createBufferSource();
+        const slamGain = new GainNode(ctx, { gain: DRAFT_SLAM_GAIN });
+        slamSource.buffer = slam;
+        slamSource.connect(slamGain);
+        slamGain.connect(sfxGain);
+        slamSource.start(dropStart);
       }
       if (loop === null) {
         activeMusicTrack = null;
         return;
       }
-      const dropStart = ctx.currentTime + SCHEDULE_LEAD_S;
       if (drop === null) {
         // Without the stem, the Ministry day still gets its loop.
         createMusicSource(loop, 'track2_ministry')?.start(dropStart);
@@ -310,6 +327,11 @@ export function createAudioEngine(): AudioEngine {
             break;
           case 'duck_brief':
             duckMusicBriefly();
+            break;
+          case 'prepare_conscription':
+            for (const clip of CONSCRIPTION_CLIPS) {
+              void loadBuffer(clip);
+            }
             break;
           case 'hard_cut':
             stopMusic();
