@@ -8,6 +8,7 @@ import {
   clearJam,
   createLineState,
   deskQueue,
+  DRUM_LOOP_SECONDS,
   runLine,
   runLineUntilDesk,
   takeFromDesk,
@@ -120,6 +121,31 @@ describe('line run', () => {
         true,
       );
     }
+  });
+
+  it('jams only on a first drum pass, and runs a looped pass short', () => {
+    const ctx = context(true);
+    let state = line(['drum', 'recirculator']);
+    const drum = state.graph.nodes.findIndex((node) => node.kind === 'drum');
+    let jams = 0;
+    let loopedStarts = 0;
+    for (let i = 0; i < 3000; i += 1) {
+      state = runLine(state, 0.1, ctx).line;
+      while (deskQueue(state).length > 0) {
+        state = takeFromDesk(state).line;
+      }
+      const station = state.stations[drum];
+      if (station?.jammed === true) {
+        expect(station.item?.drumPasses).toBe(0);
+        jams += 1;
+        state = clearJam(state, drum, ctx);
+      } else if (station?.item != null && !station.finished && station.item.drumPasses > 0) {
+        expect(station.remaining).toBeLessThanOrEqual(DRUM_LOOP_SECONDS);
+        loopedStarts += 1;
+      }
+    }
+    expect(jams).toBeGreaterThan(0);
+    expect(loopedStarts).toBeGreaterThan(0);
   });
 
   it('never locks the drum and the recirculator up while the desk keeps up', () => {

@@ -53,8 +53,10 @@ export interface LineDelivery {
   readonly item: LineItem;
 }
 
-/** Chance a drum pass jams; a muddy potato doubles it. */
+/** Chance a potato's first drum pass jams; a muddy potato doubles it. Later passes run light. */
 export const DRUM_JAM_CHANCE = 0.05;
+/** A potato sent back by the recirculator only needs a short finishing pass in the drum. */
+export const DRUM_LOOP_SECONDS = 1.2;
 const MUDDY_DIRT_RATIO = 0.1;
 /**
  * The line always moves in whole steps of this length, however its time is handed in, so the
@@ -110,8 +112,12 @@ function finishWork(kind: StationKind, item: LineItem, ctx: LineContext): LineIt
   }
 }
 
+function workSeconds(kind: StationKind, item: LineItem): number {
+  return kind === 'drum' && item.drumPasses > 0 ? DRUM_LOOP_SECONDS : STATION_SECONDS[kind];
+}
+
 function jamsNow(item: LineItem, ctx: LineContext): boolean {
-  if (!ctx.jams) {
+  if (!ctx.jams || item.drumPasses > 0) {
     return false;
   }
   const muddy = summarizeTuber(item.tuber).dirtRemainingRatio > MUDDY_DIRT_RATIO;
@@ -205,7 +211,7 @@ function stepOnce(
         if (next !== undefined) {
           station = {
             item: next,
-            remaining: STATION_SECONDS[kind],
+            remaining: workSeconds(kind, next),
             finished: false,
             jammed: false,
           };
