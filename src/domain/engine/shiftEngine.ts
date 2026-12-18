@@ -1,4 +1,6 @@
 import { BASE_LOADOUT, type ShiftLoadout } from '../economy/loadout';
+import { createLineState, type LineState } from '../factory/lineSim';
+import { buildLineGraph } from '../factory/productionLine';
 import { flipTuber, type TuberSide, type TuberState } from '../potato/tuberBuffer';
 import { summarizeTuber, type TuberSummary } from '../potato/tuberMetrics';
 import type { VarietyId } from '../potato/variety';
@@ -15,6 +17,7 @@ import {
   type ToolId,
   type ToolStroke,
 } from '../tools/peelTool';
+import { finishIfDone, refillDesk, stationsForDay } from './lineShift';
 import { spawnNextTuber } from './tuberSpawner';
 
 export type ShiftPhase = 'active' | 'day_complete';
@@ -43,6 +46,8 @@ export type DomainEvent =
     }
   | {
       readonly type: 'TuberJudged';
+      /** The player at the desk, or the optical filter on the line. */
+      readonly source: 'desk' | 'line';
       readonly dayNumber: number;
       readonly judgment: TuberJudgment;
       readonly quotaCompleted: number;
@@ -50,6 +55,7 @@ export type DomainEvent =
     }
   | {
       readonly type: 'CitationIssued';
+      readonly source: 'desk' | 'line';
       readonly citation: CitationDetail;
       readonly totalCitations: number;
     }
@@ -59,7 +65,11 @@ export type DomainEvent =
       readonly quotaCompleted: number;
       readonly citationsIssued: number;
       readonly netEarnings: number;
-    };
+      /** Potatoes short of the quota when a line shift's clock ran out. */
+      readonly shortfall: number;
+    }
+  | { readonly type: 'TuberArrived'; readonly variety: VarietyId }
+  | { readonly type: 'JamCleared'; readonly nodeId: number };
 
 export interface ShiftState {
   readonly phase: ShiftPhase;
@@ -70,8 +80,12 @@ export interface ShiftState {
   /** Today's directive tools plus any the player's blueprints issue, knife first. */
   readonly availableTools: readonly ToolId[];
   readonly activeTool: ToolId;
+  /** The potato on the desk; while `deskEmpty`, the last one, already judged and gone. */
   readonly currentTuber: TuberState;
-  readonly tuberIndex: number;
+  readonly deskEmpty: boolean;
+  readonly line: LineState;
+  /** Seconds the line shift has run; stays 0 on days without a clock. */
+  readonly elapsedSeconds: number;
   readonly quotaCompleted: number;
   readonly tubersJudged: number;
   readonly citationsIssued: number;
@@ -81,6 +95,12 @@ export interface ShiftState {
   readonly consecutiveMistakes: number;
   readonly inspectorMood: InspectorMood;
   readonly lastJudgment: TuberJudgment | null;
+  /** How many potatoes the line judged on its own, and its last mistake. */
+  readonly lineJudged: number;
+  readonly lastLineJudgment: TuberJudgment | null;
+  /** Set when the day ends: potatoes short of the quota and the fine for them. */
+  readonly shortfall: number;
+  readonly shortfallFine: number;
 }
 
 export interface ShiftCommandResult {
@@ -109,20 +129,21 @@ export function startDay(
   const directive = getDayDirective(dayNumber);
   // Requisitioned kit belongs to the Ministry; Babushka's kitchen runs on her own knife.
   const loadout = directive.inspector === 'ministry' ? requested : BASE_LOADOUT;
-  const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive, loadout);
   const availableTools = listAvailableTools(directive, loadout);
-  const activeTool = availableTools[0] ?? 'paring_knife';
 
-  const state: ShiftState = {
+  const opening: ShiftState = {
     phase: 'active',
     seed,
     dayNumber: directive.dayNumber,
     directive,
     loadout,
     availableTools,
-    activeTool,
-    currentTuber,
-    tuberIndex: 0,
+    activeTool: availableTools[0] ?? 'paring_knife',
+    // Stands in until the line brings the first potato to the desk.
+    currentTuber: spawnNextTuber(seed, directive.dayNumber, 0, directive),
+    deskEmpty: true,
+    line: createLineState(buildLineGraph(stationsForDay(loadout.stations, directive))),
+    elapsedSeconds: 0,
     quotaCompleted: 0,
     tubersJudged: 0,
     citationsIssued: 0,
@@ -132,19 +153,20 @@ export function startDay(
     consecutiveMistakes: 0,
     inspectorMood: 'unimpressed',
     lastJudgment: null,
+    lineJudged: 0,
+    lastLineJudgment: null,
+    shortfall: 0,
+    shortfallFine: 0,
   };
-
-  return {
-    state,
-    events: [
-      {
-        type: 'DayStarted',
-        dayNumber: directive.dayNumber,
-        directive,
-        variety: currentTuber.variety,
-      },
-    ],
+  // The line runs ahead before the bell, so a day without a clock opens with a potato waiting.
+  const opened = refillDesk(opening);
+  const started: DomainEvent = {
+    type: 'DayStarted',
+    dayNumber: directive.dayNumber,
+    directive,
+    variety: opened.state.currentTuber.variety,
   };
+  return finishIfDone(opened.state, [started, ...opened.events]);
 }
 
 /**
@@ -170,7 +192,7 @@ export function applyBoardStroke(
   state: ShiftState,
   stroke: Omit<ToolStroke, 'tool'>,
 ): ShiftCommandResult {
-  if (state.phase !== 'active') {
+  if (state.phase !== 'active' || state.deskEmpty) {
     return { state, events: [] };
   }
 
@@ -198,7 +220,7 @@ export function applyBoardStroke(
  * Flips the current tuber between front and back faces.
  */
 export function flipCurrentTuber(state: ShiftState): ShiftCommandResult {
-  if (state.phase !== 'active') {
+  if (state.phase !== 'active' || state.deskEmpty) {
     return { state, events: [] };
   }
   const flipped = flipTuber(state.currentTuber);
@@ -209,13 +231,13 @@ export function flipCurrentTuber(state: ShiftState): ShiftCommandResult {
 }
 
 /**
- * Grades the manual Pot or Chute decision, emits citations, and advances shift state.
+ * Grades the manual Pot or Chute decision, emits citations, and takes the next potato off the line.
  */
 export function judgeCurrentTuber(
   state: ShiftState,
   decision: JudgmentDecision,
 ): ShiftCommandResult {
-  if (state.phase !== 'active') {
+  if (state.phase !== 'active' || state.deskEmpty) {
     return { state, events: [] };
   }
 
@@ -225,74 +247,45 @@ export function judgeCurrentTuber(
     payBonusPerCleanTuber: state.loadout.payBonusPerCleanTuber,
   });
 
-  const nextQuotaCompleted = state.quotaCompleted + (judgment.passed ? 1 : 0);
-  const nextTubersJudged = state.tubersJudged + 1;
-  const nextCitationsIssued = state.citationsIssued + judgment.citations.length;
-  const nextEarningsTotal = state.earningsTotal + (judgment.payDelta > 0 ? judgment.payDelta : 0);
-  const nextPenaltiesTotal =
-    state.penaltiesTotal + (judgment.payDelta < 0 ? Math.abs(judgment.payDelta) : 0);
-  const nextConsecutivePasses = judgment.passed ? state.consecutivePasses + 1 : 0;
-  const nextConsecutiveMistakes = judgment.passed ? 0 : state.consecutiveMistakes + 1;
-  const completedDay = nextQuotaCompleted >= state.directive.quotaTarget;
+  const quotaCompleted = state.quotaCompleted + (judgment.passed ? 1 : 0);
+  const citationsIssued = state.citationsIssued + judgment.citations.length;
+  const judged: ShiftState = {
+    ...state,
+    deskEmpty: true,
+    quotaCompleted,
+    tubersJudged: state.tubersJudged + 1,
+    citationsIssued,
+    earningsTotal: state.earningsTotal + Math.max(0, judgment.payDelta),
+    penaltiesTotal: state.penaltiesTotal + Math.max(0, -judgment.payDelta),
+    consecutivePasses: judgment.passed ? state.consecutivePasses + 1 : 0,
+    consecutiveMistakes: judgment.passed ? 0 : state.consecutiveMistakes + 1,
+    inspectorMood: judgment.inspectorMood,
+    lastJudgment: judgment,
+  };
 
   const events: DomainEvent[] = [
     {
       type: 'TuberJudged',
+      source: 'desk',
       dayNumber: state.dayNumber,
       judgment,
-      quotaCompleted: nextQuotaCompleted,
+      quotaCompleted,
       quotaTarget: state.directive.quotaTarget,
     },
   ];
-
-  let runningCitationCount = state.citationsIssued;
-  for (const citation of judgment.citations) {
-    runningCitationCount += 1;
+  judgment.citations.forEach((citation, i) => {
     events.push({
       type: 'CitationIssued',
+      source: 'desk',
       citation,
-      totalCitations: runningCitationCount,
+      totalCitations: state.citationsIssued + i + 1,
     });
+  });
+
+  const finished = finishIfDone(judged, events);
+  if (finished.state.phase !== 'active') {
+    return finished;
   }
-
-  let nextTuber = state.currentTuber;
-  let nextTuberIndex = state.tuberIndex;
-
-  if (completedDay) {
-    events.push({
-      type: 'DayCompleted',
-      dayNumber: state.dayNumber,
-      quotaCompleted: nextQuotaCompleted,
-      citationsIssued: nextCitationsIssued,
-      netEarnings: nextEarningsTotal - nextPenaltiesTotal,
-    });
-  } else {
-    nextTuberIndex += 1;
-    nextTuber = spawnNextTuber(
-      state.seed,
-      state.dayNumber,
-      nextTuberIndex,
-      state.directive,
-      state.loadout,
-    );
-  }
-
-  return {
-    state: {
-      ...state,
-      phase: completedDay ? 'day_complete' : 'active',
-      currentTuber: nextTuber,
-      tuberIndex: nextTuberIndex,
-      quotaCompleted: nextQuotaCompleted,
-      tubersJudged: nextTubersJudged,
-      citationsIssued: nextCitationsIssued,
-      earningsTotal: nextEarningsTotal,
-      penaltiesTotal: nextPenaltiesTotal,
-      consecutivePasses: nextConsecutivePasses,
-      consecutiveMistakes: nextConsecutiveMistakes,
-      inspectorMood: judgment.inspectorMood,
-      lastJudgment: judgment,
-    },
-    events,
-  };
+  const refilled = refillDesk(judged);
+  return finishIfDone(refilled.state, [...events, ...refilled.events]);
 }

@@ -1,5 +1,6 @@
 import type { TuberState } from '../potato/tuberBuffer';
 import { summarizeTuber, type TuberSummary } from '../potato/tuberMetrics';
+import type { VarietyId } from '../potato/variety';
 import type { DirectiveSet, InspectorMood } from './directives';
 
 export type JudgmentDecision = 'pot' | 'chute';
@@ -30,14 +31,14 @@ export interface TuberJudgment {
 }
 
 function isGenuineContraband(
-  tuber: TuberState,
+  variety: VarietyId,
   summary: TuberSummary,
   directive: DirectiveSet,
 ): boolean {
   if (!directive.enforceSolanineBan) {
     return false;
   }
-  return tuber.variety === 'green_contraband' || summary.initialSolanineCells > 0;
+  return variety === 'green_contraband' || summary.initialSolanineCells > 0;
 }
 
 function resolveMood(
@@ -56,7 +57,7 @@ function resolveMood(
 }
 
 function evaluatePotDecision(
-  tuber: TuberState,
+  variety: VarietyId,
   summary: TuberSummary,
   directive: DirectiveSet,
 ): CitationDetail[] {
@@ -100,7 +101,7 @@ function evaluatePotDecision(
 
   if (
     directive.enforceSolanineBan &&
-    (tuber.variety === 'green_contraband' || summary.remainingSolanineCells > 0)
+    (variety === 'green_contraband' || summary.remainingSolanineCells > 0)
   ) {
     citations.push({
       code: 'solanine_contraband',
@@ -126,11 +127,11 @@ function evaluatePotDecision(
 }
 
 function evaluateChuteDecision(
-  tuber: TuberState,
+  variety: VarietyId,
   summary: TuberSummary,
   directive: DirectiveSet,
 ): CitationDetail[] {
-  if (isGenuineContraband(tuber, summary, directive)) {
+  if (isGenuineContraband(variety, summary, directive)) {
     return [];
   }
 
@@ -166,10 +167,12 @@ export interface JudgmentContext {
 }
 
 /**
- * Evaluates a player's manual Pot or Chute judgment against the active shift directive.
+ * Grades a Pot or Chute decision on a potato of this variety in the state the summary describes,
+ * whoever made it: the player at the desk or a machine on the line.
  */
-export function evaluateTuberJudgment(
-  tuber: TuberState,
+export function evaluateInspection(
+  variety: VarietyId,
+  summary: TuberSummary,
   decision: JudgmentDecision,
   directive: DirectiveSet,
   context: JudgmentContext = {},
@@ -179,11 +182,10 @@ export function evaluateTuberJudgment(
     priorConsecutiveMistakes = 0,
     payBonusPerCleanTuber = 0,
   } = context;
-  const summary = summarizeTuber(tuber);
   const citations =
     decision === 'pot'
-      ? evaluatePotDecision(tuber, summary, directive)
-      : evaluateChuteDecision(tuber, summary, directive);
+      ? evaluatePotDecision(variety, summary, directive)
+      : evaluateChuteDecision(variety, summary, directive);
 
   const passed = citations.length === 0;
   const totalPenalty = citations.reduce((sum, item) => sum + item.penalty, 0);
@@ -198,4 +200,16 @@ export function evaluateTuberJudgment(
     inspectorMood,
     summary,
   };
+}
+
+/**
+ * Evaluates a player's manual Pot or Chute judgment against the active shift directive.
+ */
+export function evaluateTuberJudgment(
+  tuber: TuberState,
+  decision: JudgmentDecision,
+  directive: DirectiveSet,
+  context: JudgmentContext = {},
+): TuberJudgment {
+  return evaluateInspection(tuber.variety, summarizeTuber(tuber), decision, directive, context);
 }

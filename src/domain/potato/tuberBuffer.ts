@@ -91,3 +91,25 @@ export function flipTuber(tuber: TuberState): TuberState {
     activeSide: getOppositeSide(tuber.activeSide),
   };
 }
+
+function cloneSide(side: TuberSideBuffer): TuberSideBuffer {
+  return {
+    ...side,
+    height: side.height.slice(),
+    dirtDepth: side.dirtDepth.slice(),
+    skinDepth: side.skinDepth.slice(),
+    defectKind: side.defectKind.slice(),
+    defectDepth: side.defectDepth.slice(),
+  };
+}
+
+/**
+ * Copies a potato so it can be worked without touching the original. The buffers that tools never
+ * change (the starting relief and the surface noise) are shared.
+ */
+export function cloneTuber(tuber: TuberState): TuberState {
+  return {
+    ...tuber,
+    sides: { front: cloneSide(tuber.sides.front), back: cloneSide(tuber.sides.back) },
+  };
+}

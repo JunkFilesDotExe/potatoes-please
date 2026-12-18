@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../i18n/messages';
+import { LINE_SHIFT_FIRST_DAY, LINE_SHIFT_SECONDS } from '../../domain/rules/directives';
 import type { CitationCode } from '../../domain/rules/grading';
 import { createGameSession, resolveLocale } from './gameSession';
 
@@ -140,6 +141,21 @@ describe('createGameSession', () => {
     expect(restarted.snapshot.shift.quotaCompleted).toBe(0);
     expect(restarted.snapshot.career).toEqual({ balance: 0, blueprints: [] });
     expect(restarted.snapshot.shift.availableTools).toEqual(['paring_knife']);
+  });
+
+  it('runs a line shift on the clock and books the shortfall when time runs out', () => {
+    const session = createGameSession('en', 12);
+    session.jumpToDay(LINE_SHIFT_FIRST_DAY);
+    expect(session.tick(1).snapshot.shift.elapsedSeconds).toBe(1);
+    let ended = session.getSnapshot();
+    for (let t = 0; t < LINE_SHIFT_SECONDS && ended.shift.phase === 'active'; t += 5) {
+      ended = session.tick(5).snapshot;
+    }
+    expect(ended.shift.phase).toBe('day_complete');
+    const fine = ended.shift.shortfall * ended.shift.directive.penaltyPerCitation;
+    expect(ended.shift.shortfall).toBeGreaterThan(0);
+    expect(ended.evening?.ledger.shortfallFine).toBe(fine);
+    expect(session.tick(5).snapshot.evening).toEqual(ended.evening);
   });
 
   it('applies strokes, flips tuber, and issues citations on false reject', () => {

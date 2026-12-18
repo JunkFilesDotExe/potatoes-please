@@ -1,3 +1,4 @@
+import type { StationKind } from '../factory/productionLine';
 import type { ToolId } from '../tools/peelTool';
 import type { BlueprintId } from './blueprints';
 import { SHOCK_WORKER_PAY_BONUS } from './blueprints';
@@ -9,9 +10,8 @@ export interface ShiftLoadout {
   readonly honedKnife: boolean;
   readonly inspectionLamp: boolean;
   readonly payBonusPerCleanTuber: number;
-  /** Kitchen helpers that work each potato before it reaches the desk. */
-  readonly soakingTub: boolean;
-  readonly peelerDrum: boolean;
+  /** Machines on the line that work each potato before it reaches the desk. */
+  readonly stations: readonly StationKind[];
 }
 
 export const BASE_LOADOUT: ShiftLoadout = {
@@ -19,9 +19,17 @@ export const BASE_LOADOUT: ShiftLoadout = {
   honedKnife: false,
   inspectionLamp: false,
   payBonusPerCleanTuber: 0,
-  soakingTub: false,
-  peelerDrum: false,
+  stations: [],
 };
+
+/** The blueprints that put a machine on the line, and the machine each one stands for. */
+const STATION_BLUEPRINTS: readonly (readonly [BlueprintId, StationKind])[] = [
+  ['soaking_tub', 'washer'],
+  ['peeler_drum', 'drum'],
+  ['recirculator', 'recirculator'],
+  ['eye_corer', 'corer'],
+  ['optical_filter', 'filter'],
+];
 
 /**
  * Builds the shift loadout from the blueprints a player owns.
@@ -33,7 +41,6 @@ export function createLoadout(blueprints: readonly BlueprintId[]): ShiftLoadout 
     honedKnife: owns('honed_knife'),
     inspectionLamp: owns('inspection_lamp'),
     payBonusPerCleanTuber: owns('shock_worker_badge') ? SHOCK_WORKER_PAY_BONUS : 0,
-    soakingTub: owns('soaking_tub'),
-    peelerDrum: owns('peeler_drum'),
+    stations: STATION_BLUEPRINTS.filter(([id]) => owns(id)).map(([, kind]) => kind),
   };
 }

@@ -94,6 +94,9 @@ export function DaySummaryModal({
     lines.push({ label: text.evening.bonusLabel, value: credits(ledger.spotlessBonus, '+') });
   }
   lines.push({ label: text.finesLabel, value: credits(ledger.fines, '-') });
+  if (ledger.shortfallFine > 0) {
+    lines.push({ label: text.evening.shortfallLabel, value: credits(ledger.shortfallFine, '-') });
+  }
   if (ledger.bunkUpkeep > 0) {
     lines.push({ label: text.evening.bunkLabel, value: credits(ledger.bunkUpkeep, '-') });
   }

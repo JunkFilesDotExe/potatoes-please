@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_LOADOUT, createLoadout } from '../economy/loadout';
 import { computeCoreHeightFloor, DEFECT_KIND, type TuberSideBuffer } from '../potato/tuberBuffer';
 import { DEFECT_CLEAR_SNAP_DEPTH } from '../potato/defectWear';
 import { generateTuber } from '../potato/tuberGenerator';
@@ -8,7 +7,6 @@ import type { VarietyId } from '../potato/variety';
 import {
   DRUM_SKIN_STRIP_RATIO,
   drumPeelTuber,
-  prepareTuber,
   SOAK_DISSOLVE_DEPTH,
   soakTuber,
 } from './prepStations';
@@ -160,15 +158,13 @@ describe('kitchen prep stations', () => {
     expect(exposed).toBeGreaterThan(0);
   });
 
-  it('runs only the helpers the player owns, the same way every time', () => {
-    const untouched = generateTuber('russet', 5);
-    const plain = prepareTuber(generateTuber('russet', 5), BASE_LOADOUT);
-    expect(plain.sides.front.skinDepth).toEqual(untouched.sides.front.skinDepth);
-    expect(plain.sides.front.dirtDepth).toEqual(untouched.sides.front.dirtDepth);
-
-    const both = createLoadout(['soaking_tub', 'peeler_drum']);
-    const first = prepareTuber(generateTuber('russet', 5), both);
-    const second = prepareTuber(generateTuber('russet', 5), both);
+  it('works the same potato the same way every time', () => {
+    const first = generateTuber('russet', 5);
+    const second = generateTuber('russet', 5);
+    for (const tuber of [first, second]) {
+      soakTuber(tuber);
+      drumPeelTuber(tuber);
+    }
     expect(first.sides.back.height).toEqual(second.sides.back.height);
     expect(first.sides.back.skinDepth).toEqual(second.sides.back.skinDepth);
   });

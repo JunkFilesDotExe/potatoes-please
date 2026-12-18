@@ -7,23 +7,25 @@ import {
 } from '../../application/session/gameSession';
 import { isConscriptionAfter } from '../../domain/rules/directives';
 import type { ToolId } from '../../domain/tools/peelTool';
-import { prefersReducedMotion } from '../canvas/boardPickup';
 import { CuttingBoardCanvas, type DropZoneId } from '../canvas/CuttingBoardCanvas';
 import { BoardControls } from './BoardControls';
 import { CitationSlip } from './CitationSlip';
 import { ClipboardTab } from './ClipboardTab';
-import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
+import type { ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
-import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
-import { hasFocusInEveningOverlay, type DeskActionOptions } from './deskAction';
+import type { DeskActionOptions } from './deskAction';
 import { DevToolbar } from './DevToolbar';
 import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
+import { EveningOverlay } from './EveningOverlay';
+import { JamCrank, jammedStation } from './JamCrank';
+import { LineStrip } from './LineStrip';
 import { SettingsGear } from './SettingsGear';
 import { useAcceptedStamp } from './useAcceptedStamp';
 import { useDeskAudio } from './useDeskAudio';
+import { useLineClock } from './useLineClock';
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -41,6 +43,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const [carrying, setCarrying] = useState(false);
   const [conscriptionStage, setConscriptionStage] = useState<ConscriptionStage | null>(null);
   const [shaking, setShaking] = useState(false);
+  const [jamNode, setJamNode] = useState<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [accepted, stampAccepted] = useAcceptedStamp();
   const audio = useDeskAudio(session, snapshot.muted, snapshot.volume);
@@ -63,6 +66,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     if (options.resetOverlays) {
       setMemoOpen(false);
       setDevOpen(false);
+      setJamNode(null);
     }
     if (options.refocusDesk) {
       headingRef.current?.focus({ preventScroll: true });
@@ -72,7 +76,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
 
   const { text, shift, tuberSummary } = snapshot;
   const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
-  const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
+  const jamKind = jammedStation(shift, jamNode);
+  const deskBusy =
+    shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || jamKind !== null;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
   const counterQuip =
     !conscription || conscriptionStage === null || conscriptionStage === 'pause'
@@ -83,7 +89,19 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const untouched = tuberSummary.skinRemainingRatio >= 0.999 && tuberSummary.fleshWasteRatio === 0;
   const firstPotato =
     shift.dayNumber === 1 && shift.quotaCompleted === 0 && shift.lastJudgment === null;
-  const hintText = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
+  const handHint = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
+  const hintText =
+    shift.phase === 'active' && shift.deskEmpty ? text.line.waitingForBelt : handHint;
+
+  useLineClock(
+    shift.phase === 'active' && shift.directive.shiftSeconds !== null && !memoOpen && !devOpen,
+    (seconds) => {
+      const outcome = session.tick(seconds);
+      const bumpRevision = outcome.events.some((event) => event.type === 'TuberArrived');
+      applyAction(outcome, { bumpRevision });
+    },
+    session.prepareAhead,
+  );
 
   const toggleTool = (): void => {
     const nextTool: ToolId =
@@ -143,11 +161,18 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         />
       </CounterStrip>
 
+      <LineStrip
+        text={text}
+        shift={shift}
+        disabled={memoOpen || devOpen || carrying || shift.phase !== 'active' || jamKind !== null}
+        onOpenJam={setJamNode}
+      />
+
       <div class="board-wrapper">
         <CuttingBoardCanvas
           tuber={shift.currentTuber}
           tuberRevision={tuberRevision}
-          tuberVisible={shift.phase === 'active'}
+          tuberVisible={shift.phase === 'active' && !shift.deskEmpty}
           surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
           lampLit={shift.loadout.inspectionLamp}
           activeTool={shift.activeTool}
@@ -240,44 +265,37 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           />
         ) : null}
 
-        {conscription ? (
-          <ConscriptionScene
+        {jamNode !== null && jamKind !== null ? (
+          <JamCrank
             text={text}
+            kind={jamKind}
             onCues={audio.play}
-            onSlam={() => {
-              if (!prefersReducedMotion()) {
-                setShaking(true);
-              }
+            onCleared={() => {
+              applyAction(session.clearJam(jamNode), { bumpRevision: false });
+              setJamNode(null);
+            }}
+            onClose={() => {
+              setJamNode(null);
+            }}
+            onFocusLost={() => {
+              headingRef.current?.focus({ preventScroll: true });
+            }}
+          />
+        ) : null}
+
+        {shift.phase === 'day_complete' ? (
+          <EveningOverlay
+            session={session}
+            snapshot={snapshot}
+            audio={audio}
+            conscription={conscription}
+            onShake={() => {
+              setShaking(true);
             }}
             onStageChange={setConscriptionStage}
-            onReport={(hadFocus) => {
-              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk: hadFocus });
-            }}
+            onAction={applyAction}
           />
-        ) : (
-          <DaySummaryModal
-            key={shift.dayNumber}
-            shift={shift}
-            evening={snapshot.evening}
-            career={snapshot.career}
-            text={text}
-            onRequisition={(blueprint) => {
-              const outcome = session.requisition(blueprint);
-              if (outcome.snapshot.career !== snapshot.career) {
-                audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
-              }
-              applyAction(outcome, { bumpRevision: false });
-            }}
-            onNextDay={() => {
-              const refocusDesk = hasFocusInEveningOverlay();
-              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk });
-            }}
-            onRestart={() => {
-              const refocusDesk = hasFocusInEveningOverlay();
-              applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk });
-            }}
-          />
-        )}
+        ) : null}
       </div>
 
       <DropZones

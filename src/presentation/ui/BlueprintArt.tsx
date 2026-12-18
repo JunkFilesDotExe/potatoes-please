@@ -63,6 +63,42 @@ function drawBlueprint(id: BlueprintId) {
           <path d="M22 49 L14 60 M42 49 L50 60 M10 60 L54 60" />
         </>
       );
+    case 'eye_corer':
+      return (
+        <>
+          <rect x="18" y="6" width="28" height="14" rx="3" />
+          <path d="M32 20 L32 34" />
+          <path d="M27 34 L37 34 L35 40 L29 40 Z" />
+          <ellipse cx="32" cy="50" rx="18" ry="9" />
+          <circle cx="32" cy="48" r="3" stroke-dasharray="2 2" />
+          <circle cx="22" cy="51" r="1.5" />
+          <circle cx="42" cy="52" r="1.5" />
+        </>
+      );
+    case 'optical_filter':
+      return (
+        <>
+          <path d="M4 40 L60 40" />
+          <rect x="22" y="8" width="20" height="12" rx="2" />
+          <circle cx="32" cy="14" r="3" />
+          <path d="M28 20 L22 36 M36 20 L42 36" stroke-dasharray="3 2" />
+          <ellipse cx="32" cy="36" rx="6" ry="4" />
+          <path d="M44 40 L56 54" />
+          <path d="M8 46 L8 58 L20 58 L20 46" />
+          <path d="M44 46 L44 58 L56 58" stroke-dasharray="2 2" />
+        </>
+      );
+    case 'recirculator':
+      return (
+        <>
+          <path d="M8 50 L56 50" />
+          <path d="M48 50 Q60 50 60 38 Q60 14 32 14 Q8 14 8 30" />
+          <path d="M4 26 L8 32 L12 26" />
+          <circle cx="32" cy="14" r="4" />
+          <path d="M20 50 L20 58 M44 50 L44 58" />
+          <ellipse cx="30" cy="46" rx="5" ry="3.5" />
+        </>
+      );
   }
 }
 

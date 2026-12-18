@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-Implemented so far: playable RU/EN Day 1–3 manual peeling on a physical desk, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline. Day 1 is a short three-potato kitchen shift with Babushka on a wooden board; it ends in the conscription scene (a knock, the officer in the doorway, the draft notice slammed down on the drop's first sample, the player's acknowledgement stamp), after which Ministry days run on a steel tray to the Ministry loop. Each Ministry evening closes the day's books (pay, spotless bonus, fines, bunk and equipment upkeep, a running balance) and opens the requisition desk, where the player buys one blueprint a night: the Y-peeler, a honed knife, the inspection lamp, the shock worker badge, or a kitchen helper (soaking tub, peeler drum) that works each potato before it reaches the desk and costs upkeep.
+Implemented so far: playable RU/EN manual peeling on a physical desk, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline. Day 1 is a short three-potato kitchen shift with Babushka on a wooden board; it ends in the conscription scene (a knock, the officer in the doorway, the draft notice slammed down on the drop's first sample, the player's acknowledgement stamp), after which Ministry days run on a steel tray to the Ministry loop. Each Ministry evening closes the day's books (pay, spotless bonus, fines, bunk and equipment upkeep, a running balance) and opens the requisition desk, where the player buys one blueprint a night: the Y-peeler, a honed knife, the inspection lamp, the shock worker badge, or a machine for the production line (soaking tub, peeler drum, eye corer, optical filter, recirculator) that costs upkeep. Ministry days run potatoes from a sack through the owned machines to the desk. Until day 6 the line is run ahead so a prepared potato is always waiting; from day 6 every Ministry day is a line shift on a six-minute canteen clock, shown in a station strip above the desk: belts back up, drums jam until the player cranks them free, the optical filter sends clean potatoes straight to the pot and contraband to the chute, and a quota still short at the end of the shift is fined per missing potato. Quotas and the Ministry's rules keep tightening on later days.
 
 ## Architecture & Hard Boundaries
 
@@ -17,10 +17,10 @@ src/
   domain/         # Pure deterministic game simulation (ZERO DOM, Canvas, Preact, or Audio)
     potato/       # Variety specs, two-sided heightfield/multi-layer buffers, seeded generator, metrics
     tools/        # Paring knife vs. Bourgeois Y-peeler stroke carving and flesh-waste model
-    rules/        # Day 1–3 escalating directives, Pot vs. Chute grading, citation details
+    rules/        # Escalating daily directives and quotas, Pot vs. Chute grading, citation details
     engine/       # Seeded PRNG, deterministic shift state machine (Commands -> DomainEvents), dev helpers
     economy/      # Career books, blueprint catalog, evening draft, shift loadout
-    factory/      # Prep stations (soaking tub, peeler drum); station-and-belt graph planned
+    factory/      # Machines and the station-and-belt line graph, simulated in fixed time steps
   application/    # Session lifecycle, RU/EN localization, event routing
     audio/        # Pure DomainEvent -> audio cue mapper
     i18n/         # Bilingual RU/EN strings, citation flavor copy, and Intl.PluralRules formatters
@@ -29,7 +29,7 @@ src/
     canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
     input/        # Touch-safe Pointer Events: coalesced peeling strokes and hold-to-carry
     portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
-    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, evening ledger, requisition desk, conscription scene, DevToolbar
+    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, evening ledger, requisition desk, line strip and jam crank, conscription scene, DevToolbar
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # Web Audio playback: sample-accurate music loops, hard cut, drop-to-loop handoff, tactile SFX
 tools/

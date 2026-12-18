@@ -10,6 +10,8 @@ interface ClipboardTabProps {
 }
 
 const TALLY_GROUP = 5;
+/** Past this many potatoes the tally marks crowd the clipboard, so it shows a count instead. */
+const TALLY_MAX = 25;
 
 /**
  * The day's clipboard clipped to the desk: the day, a tally of potatoes done against the quota,
@@ -41,16 +43,23 @@ export function ClipboardTab({
       <span class="clipboard-day" data-testid="quota-pill">
         {text.dayLabel} {dayNumber}
       </span>
-      <span class="clipboard-tally" aria-hidden="true">
-        {groups.map((groupSize, groupIndex) => (
-          <span key={groupIndex} class="tally-group">
-            {Array.from({ length: groupSize }, (_, i) => {
-              const index = groupIndex * TALLY_GROUP + i;
-              return <span key={i} class={`tally-mark${index < quotaCompleted ? ' is-done' : ''}`} />;
-            })}
-          </span>
-        ))}
-      </span>
+      {quotaTarget > TALLY_MAX ? (
+        <span class="clipboard-count" aria-hidden="true">
+          {quotaCompleted}/{quotaTarget}
+        </span>
+      ) : (
+        <span class="clipboard-tally" aria-hidden="true">
+          {groups.map((groupSize, groupIndex) => (
+            <span key={groupIndex} class="tally-group">
+              {Array.from({ length: groupSize }, (_, i) => {
+                const index = groupIndex * TALLY_GROUP + i;
+                const done = index < quotaCompleted ? ' is-done' : '';
+                return <span key={i} class={`tally-mark${done}`} />;
+              })}
+            </span>
+          ))}
+        </span>
+      )}
     </button>
   );
 }
