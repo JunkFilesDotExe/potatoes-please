@@ -5,7 +5,10 @@ import {
   type PeelParticle,
   type ToolCursorState,
 } from './boardEffects';
-import { computeTuberViewport, traceRoundedRect } from './boardViewport';
+import { computeTuberViewport, traceRoundedRect, type TuberViewport } from './boardViewport';
+
+/** Babushka's wooden chopping board, or the Ministry's steel tray. */
+export type BoardSurface = 'wood' | 'steel';
 
 export interface BoardRenderParams {
   readonly width: number;
@@ -13,24 +16,14 @@ export interface BoardRenderParams {
   readonly tuberCanvas: HTMLCanvasElement;
   readonly activeTool: ToolId;
   readonly flipScaleX: number;
+  readonly surface: BoardSurface;
   /** False while the tuber is lifted off the board and carried elsewhere. */
   readonly showTuber: boolean;
   readonly particles: readonly PeelParticle[];
   readonly cursor: ToolCursorState;
 }
 
-/**
- * Draws the wooden cutting board, normal-shaded tuber sprite, particles, and tool cursor.
- */
-export function renderCuttingBoardScene(
-  ctx: CanvasRenderingContext2D,
-  params: BoardRenderParams,
-): void {
-  const { width, height, tuberCanvas, activeTool, flipScaleX, showTuber, particles, cursor } = params;
-  ctx.clearRect(0, 0, width, height);
-
-  const viewport = computeTuberViewport(width, height);
-
+function drawWoodBoard(ctx: CanvasRenderingContext2D, viewport: TuberViewport): void {
   ctx.save();
   ctx.fillStyle = '#8b623f';
   traceRoundedRect(ctx, viewport.boardX, viewport.boardY, viewport.boardW, viewport.boardH, 16);
@@ -58,6 +51,90 @@ export function renderCuttingBoardScene(
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** A brushed steel canteen tray: cold, scratched, with riveted corners and a raised lip. */
+function drawSteelTray(ctx: CanvasRenderingContext2D, viewport: TuberViewport): void {
+  const { boardX, boardY, boardW, boardH } = viewport;
+  ctx.save();
+  const sheen = ctx.createLinearGradient(boardX, boardY, boardX + boardW, boardY + boardH);
+  sheen.addColorStop(0, '#9aa2a4');
+  sheen.addColorStop(0.45, '#7b8487');
+  sheen.addColorStop(1, '#5d6568');
+  ctx.fillStyle = sheen;
+  traceRoundedRect(ctx, boardX, boardY, boardW, boardH, 10);
+  ctx.fill();
+  ctx.strokeStyle = '#3c4346';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  ctx.clip();
+  // Brushing: fine horizontal streaks of slightly varying lightness.
+  const streakStep = Math.max(3, Math.floor(boardH / 90));
+  for (let i = 0, y = boardY + 2; y < boardY + boardH; i += 1, y += streakStep) {
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.07)' : 'rgba(20, 26, 28, 0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(boardX, y);
+    ctx.lineTo(boardX + boardW, y + ((i * 7) % 3) - 1);
+    ctx.stroke();
+  }
+  // A few long scratches from years of knives.
+  ctx.strokeStyle = 'rgba(225, 232, 234, 0.16)';
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 6; i += 1) {
+    const sx = boardX + boardW * ((i * 0.37 + 0.11) % 1);
+    const sy = boardY + boardH * ((i * 0.53 + 0.2) % 1);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + boardW * 0.18, sy - boardH * (0.05 + (i % 3) * 0.03));
+    ctx.stroke();
+  }
+  // Raised lip: light on the top edge, shadow on the bottom.
+  const inset = 9;
+  ctx.strokeStyle = 'rgba(235, 240, 241, 0.28)';
+  ctx.lineWidth = 2;
+  traceRoundedRect(ctx, boardX + inset, boardY + inset, boardW - inset * 2, boardH - inset * 2, 6);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  for (const [rx, ry] of [
+    [boardX + 7, boardY + 7],
+    [boardX + boardW - 7, boardY + 7],
+    [boardX + 7, boardY + boardH - 7],
+    [boardX + boardW - 7, boardY + boardH - 7],
+  ] as const) {
+    ctx.fillStyle = '#4a5255';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.beginPath();
+    ctx.arc(rx - 0.7, ry - 0.7, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Draws the board (wood or steel), normal-shaded tuber sprite, particles, and tool cursor.
+ */
+export function renderCuttingBoardScene(
+  ctx: CanvasRenderingContext2D,
+  params: BoardRenderParams,
+): void {
+  const { width, height, tuberCanvas, activeTool, flipScaleX, showTuber, particles, cursor } =
+    params;
+  ctx.clearRect(0, 0, width, height);
+
+  const viewport = computeTuberViewport(width, height);
+
+  if (params.surface === 'steel') {
+    drawSteelTray(ctx, viewport);
+  } else {
+    drawWoodBoard(ctx, viewport);
+  }
 
   if (!showTuber) {
     drawParticles(ctx, particles);

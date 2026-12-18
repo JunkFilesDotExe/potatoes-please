@@ -1,5 +1,5 @@
 import type { DomainEvent } from '../../domain/engine/shiftEngine';
-import type { InspectorKind } from '../../domain/rules/directives';
+import { isConscriptionAfter, type InspectorKind } from '../../domain/rules/directives';
 
 export type SfxId =
   | 'peel_scrape'
@@ -11,8 +11,7 @@ export type SfxId =
   | 'citation_stamp'
   | 'shift_pass'
   | 'day_complete'
-  | 'door_knock'
-  | 'draft_slam';
+  | 'door_knock';
 
 export type MusicTrackId = 'track1_main_shift' | 'track2_ministry';
 
@@ -29,8 +28,16 @@ export type AudioCueCommand =
     }
   | {
       readonly kind: 'music';
-      readonly action: 'duck_brief' | 'hard_cut' | 'drop_into_ministry';
+      /**
+       * `prepare_conscription` fetches the scene's clips ahead of time; `hard_cut` silences the music
+       * at once; `drop_into_ministry` lands the draft notice: the slam and the Track #2 drop stem start
+       * on the same sample, and the stem hands off on the beat to the Ministry loop.
+       */
+      readonly action: 'duck_brief' | 'prepare_conscription' | 'hard_cut' | 'drop_into_ministry';
     };
+
+/** The beats of the conscription scene that carry sound. */
+export type ConscriptionBeat = 'arrive' | 'knock' | 'slam';
 
 const MUSIC_BY_INSPECTOR: Readonly<Record<InspectorKind, MusicTrackId>> = {
   babushka: 'track1_main_shift',
@@ -42,6 +49,24 @@ const MUSIC_BY_INSPECTOR: Readonly<Record<InspectorKind, MusicTrackId>> = {
  */
 export function createDayMusicCue(inspector: InspectorKind): AudioCueCommand {
   return { kind: 'music', action: 'ensure_playing', track: MUSIC_BY_INSPECTOR[inspector] };
+}
+
+/**
+ * Cues for a conscription beat: the scene makes sure its clips are fetched (normally done on the
+ * last kitchen potato), the music cuts dead on the first of three knocks, and the notice lands
+ * with the slam and the Ministry drop together.
+ */
+export function createConscriptionCues(beat: ConscriptionBeat): readonly AudioCueCommand[] {
+  if (beat === 'arrive') {
+    return [{ kind: 'music', action: 'prepare_conscription' }];
+  }
+  if (beat === 'knock') {
+    return [
+      { kind: 'music', action: 'hard_cut' },
+      { kind: 'sfx', sfx: 'door_knock', gain: 1 },
+    ];
+  }
+  return [{ kind: 'music', action: 'drop_into_ministry' }];
 }
 
 /**
@@ -84,6 +109,13 @@ export function mapDomainEventsToAudioCues(
         if (judgment.passed) {
           cues.push({ kind: 'sfx', sfx: 'shift_pass', gain: 0.78 });
         }
+        if (
+          isConscriptionAfter(event.dayNumber) &&
+          event.quotaCompleted === event.quotaTarget - 1
+        ) {
+          // The last potato before the knock is on the board: have the scene's sound ready.
+          cues.push({ kind: 'music', action: 'prepare_conscription' });
+        }
         break;
       }
       case 'CitationIssued': {
@@ -94,8 +126,11 @@ export function mapDomainEventsToAudioCues(
         break;
       }
       case 'DayCompleted': {
-        cues.push({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });
-        cues.push({ kind: 'music', action: 'duck_brief' });
+        // The day before the draft ends on the knock at the door, which the scene plays itself.
+        if (!isConscriptionAfter(event.dayNumber)) {
+          cues.push({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });
+          cues.push({ kind: 'music', action: 'duck_brief' });
+        }
         break;
       }
       case 'ToolSelected': {

@@ -8,7 +8,7 @@ import {
   type PeelParticle,
   type ToolCursorState,
 } from './boardEffects';
-import { renderCuttingBoardScene } from './boardRenderer';
+import { renderCuttingBoardScene, type BoardSurface } from './boardRenderer';
 import {
   buzzOnLift,
   dropZoneAt,
@@ -16,10 +16,10 @@ import {
   paintCarriedTuber,
   hideOverlay,
   placeAtClientPoint,
-  prefersReducedMotion,
   showAtClientPoint,
   type DropZoneId,
 } from './boardPickup';
+import { startFlip, type FlipAnimation, type TuberIdentity } from './boardFlip';
 import { computeTuberViewport } from './boardViewport';
 import { createHeightfieldBlitter } from './heightfieldBlitter';
 
@@ -28,6 +28,9 @@ export type { DropZoneId } from './boardPickup';
 interface CuttingBoardCanvasProps {
   readonly tuber: TuberState;
   readonly tuberRevision: number;
+  /** False once the day is over and the last potato has gone into the pot or down the chute. */
+  readonly tuberVisible: boolean;
+  readonly surface: BoardSurface;
   readonly activeTool: ToolId;
   readonly hintText: string | null;
   readonly disabled: boolean;
@@ -42,25 +45,13 @@ interface CuttingBoardCanvasProps {
 
 /** Share of the on-board tuber size that a carried tuber is drawn at, as if lifted towards you. */
 const CARRY_SCALE = 0.62;
-const FLIP_DURATION_MS = 220;
 const HIDDEN_CURSOR: ToolCursorState = { visible: false, x: 0, y: 0, angleRad: 0, pressing: false };
-
-interface TuberIdentity {
-  readonly seed: number;
-  readonly side: TuberSide;
-  readonly revision: number;
-}
-
-interface FlipAnimation {
-  readonly fromSide: TuberSide;
-  readonly toSide: TuberSide;
-  readonly startMs: number;
-  readonly durationMs: number;
-}
 
 export function CuttingBoardCanvas({
   tuber,
   tuberRevision,
+  tuberVisible,
+  surface,
   activeTool,
   hintText,
   disabled,
@@ -86,7 +77,8 @@ export function CuttingBoardCanvas({
   const prevTuberIdentityRef = useRef<TuberIdentity>(identity);
   const latestProps = {
     tuber,
-    tuberRevision,
+    tuberVisible,
+    surface,
     activeTool,
     disabled,
     onStrokeSegment,
@@ -108,12 +100,7 @@ export function CuttingBoardCanvas({
     flipAnimRef.current = null;
     particlesRef.current = [];
   } else if (previous.side !== identity.side) {
-    flipAnimRef.current = {
-      fromSide: previous.side,
-      toSide: identity.side,
-      startMs: performance.now(),
-      durationMs: prefersReducedMotion() ? 0 : FLIP_DURATION_MS,
-    };
+    flipAnimRef.current = startFlip(previous.side, identity.side);
   }
   if (
     previous.seed !== identity.seed ||
@@ -126,7 +113,7 @@ export function CuttingBoardCanvas({
 
   useEffect(() => {
     requestFrameRef.current?.();
-  }, [tuber, tuberRevision, activeTool, disabled]);
+  }, [tuber, tuberRevision, tuberVisible, surface, activeTool, disabled]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -195,7 +182,8 @@ export function CuttingBoardCanvas({
         tuberCanvas: cachedTuberCanvas,
         activeTool: currentTool,
         flipScaleX,
-        showTuber: !carryingRef.current,
+        surface: latestPropsRef.current.surface,
+        showTuber: latestPropsRef.current.tuberVisible && !carryingRef.current,
         particles: particlesRef.current,
         cursor: cursorRef.current,
       });

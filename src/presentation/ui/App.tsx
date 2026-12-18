@@ -1,25 +1,28 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { createDayMusicCue, mapDomainEventsToAudioCues } from '../../application/audio/audioCues';
 import type { Locale } from '../../application/i18n/messages';
 import {
   createGameSession,
   type GameSnapshot,
   type SessionActionResult,
 } from '../../application/session/gameSession';
-import type { DomainEvent } from '../../domain/engine/shiftEngine';
+import { isConscriptionAfter } from '../../domain/rules/directives';
 import type { ToolId } from '../../domain/tools/peelTool';
-import { createAudioEngine, type AudioEngine } from '../audio/audioEngine';
+import { prefersReducedMotion } from '../canvas/boardPickup';
 import { CuttingBoardCanvas, type DropZoneId } from '../canvas/CuttingBoardCanvas';
 import { BoardControls } from './BoardControls';
 import { CitationSlip } from './CitationSlip';
 import { ClipboardTab } from './ClipboardTab';
+import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
+import { DevTelemetry } from './DevTelemetry';
 import { DevToolbar } from './DevToolbar';
+import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
 import { SettingsGear } from './SettingsGear';
 import { useAcceptedStamp } from './useAcceptedStamp';
+import { useDeskAudio } from './useDeskAudio';
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -35,49 +38,18 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const [citationDismissed, setCitationDismissed] = useState(false);
   const [hoveredZone, setHoveredZone] = useState<DropZoneId | null>(null);
   const [carrying, setCarrying] = useState(false);
+  const [conscriptionStage, setConscriptionStage] = useState<ConscriptionStage | null>(null);
+  const [shaking, setShaking] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [accepted, stampAccepted] = useAcceptedStamp();
-  const audioRef = useRef<AudioEngine | null>(null);
+  const audio = useDeskAudio(session, snapshot.muted, snapshot.volume);
 
-  if (audioRef.current === null) {
-    audioRef.current = createAudioEngine();
-  }
-
-  useEffect(() => {
-    const engine = audioRef.current;
-    const handleFirstGesture = (): void => {
-      // Either listener may fire first; the other must not start the music a second time.
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
-      engine?.unlock();
-      engine?.dispatchCues([createDayMusicCue(session.getSnapshot().shift.directive.inspector)]);
-    };
-    window.addEventListener('pointerdown', handleFirstGesture, {
-      once: true,
-      passive: true,
-    });
-    window.addEventListener('keydown', handleFirstGesture, { once: true });
-    return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
-      engine?.dispose();
-      audioRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    audioRef.current?.setMuted(snapshot.muted);
-    audioRef.current?.setVolume(snapshot.volume);
-  }, [snapshot.muted, snapshot.volume]);
+  useRoomTheme(snapshot.shift.directive.inspector);
 
   useEffect(() => {
     document.documentElement.lang = snapshot.locale;
     document.title = snapshot.text.appTitle;
   }, [snapshot.locale, snapshot.text.appTitle]);
-
-  const emitAudio = (events: readonly DomainEvent[]): void => {
-    audioRef.current?.unlock();
-    audioRef.current?.dispatchCues(mapDomainEventsToAudioCues(events));
-  };
 
   const applyAction = (
     outcome: SessionActionResult,
@@ -95,12 +67,19 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       setMemoOpen(false);
       setDevOpen(false);
     }
-    emitAudio(outcome.events);
+    audio.emit(outcome.events);
   };
 
   const { text, shift, tuberSummary } = snapshot;
   const peelerUnlocked = shift.directive.unlockedTools.includes('bourgeois_peeler');
   const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
+  const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
+  const counterQuip =
+    !conscription || conscriptionStage === null || conscriptionStage === 'pause'
+      ? null
+      : conscriptionStage === 'knock' || conscriptionStage === 'doorway'
+        ? text.conscription.knockQuip
+        : text.conscription.farewellQuip;
   const untouched = tuberSummary.skinRemainingRatio >= 0.999 && tuberSummary.fleshWasteRatio === 0;
   const firstPotato =
     shift.dayNumber === 1 && shift.quotaCompleted === 0 && shift.lastJudgment === null;
@@ -125,20 +104,34 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   };
 
   return (
-    <main class={`desk-shell desk-${shift.directive.inspector}`}>
-      <h1 class="sr-only">{text.appTitle}</h1>
-      <CounterStrip text={text} inspector={shift.directive.inspector} mood={shift.inspectorMood}>
+    <main
+      class={`desk-shell desk-${shift.directive.inspector}${shaking ? ' is-shaking' : ''}`}
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'desk-shake') {
+          setShaking(false);
+        }
+      }}
+    >
+      <h1 class="sr-only" ref={headingRef} tabIndex={-1}>
+        {text.appTitle}
+      </h1>
+      <CounterStrip
+        text={text}
+        inspector={shift.directive.inspector}
+        mood={shift.inspectorMood}
+        quip={counterQuip}
+      >
         <SettingsGear
           text={text}
           muted={snapshot.muted}
           volume={snapshot.volume}
           devMode={devMode}
           onToggleMute={() => {
-            audioRef.current?.unlock();
+            audio.unlock();
             setSnapshot(session.toggleMute());
           }}
           onChangeVolume={(nextVolume) => {
-            audioRef.current?.unlock();
+            audio.unlock();
             setSnapshot(session.setVolume(nextVolume));
           }}
           onToggleLocale={() => {
@@ -155,6 +148,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         <CuttingBoardCanvas
           tuber={shift.currentTuber}
           tuberRevision={tuberRevision}
+          tuberVisible={shift.phase === 'active'}
+          surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
           activeTool={shift.activeTool}
           hintText={hintText}
           disabled={deskBusy}
@@ -169,7 +164,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             );
             setSnapshot(outcome.snapshot);
             setTuberRevision((prev) => prev + 1);
-            emitAudio(outcome.events);
+            audio.emit(outcome.events);
             const ev = outcome.events[0];
             return ev?.type === 'StrokeApplied' ? ev.result : null;
           }}
@@ -185,7 +180,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           quotaTarget={shift.directive.quotaTarget}
           open={memoOpen}
           onToggle={() => {
-            if (carrying) {
+            if (carrying || conscription) {
               return;
             }
             setDevOpen(false);
@@ -203,24 +198,12 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           onFlip={() => {
             const outcome = session.flipTuber();
             setSnapshot(outcome.snapshot);
-            emitAudio(outcome.events);
+            audio.emit(outcome.events);
           }}
           onToggleTool={toggleTool}
         />
 
-        {devMode ? (
-          <div class="dev-telemetry" aria-hidden="true">
-            <span data-testid="skin-readout">
-              {text.skinLabel} {Math.round(tuberSummary.skinRemainingRatio * 100)}%
-            </span>
-            <span data-testid="waste-readout">
-              {text.wasteLabel} {Math.round(tuberSummary.fleshWasteRatio * 100)}%
-            </span>
-            <span data-testid="spots-readout">
-              {text.spotsLabel} {tuberSummary.exposedDefectSpots}
-            </span>
-          </div>
-        ) : null}
+        {devMode ? <DevTelemetry text={text} summary={tuberSummary} /> : null}
 
         <CitationSlip
           judgment={shift.lastJudgment}
@@ -271,16 +254,36 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           />
         ) : null}
 
-        <DaySummaryModal
-          shift={shift}
-          text={text}
-          onNextDay={() => {
-            applyAction(session.startNextDay(), { resetOverlays: true });
-          }}
-          onRestart={() => {
-            applyAction(session.restartShiftOne(), { resetOverlays: true });
-          }}
-        />
+        {conscription ? (
+          <ConscriptionScene
+            text={text}
+            onCues={audio.play}
+            onSlam={() => {
+              if (!prefersReducedMotion()) {
+                setShaking(true);
+              }
+            }}
+            onStageChange={setConscriptionStage}
+            onReport={(hadFocus) => {
+              applyAction(session.startNextDay(), { resetOverlays: true });
+              if (hadFocus) {
+                // The focused stamp leaves with the scene; land keyboard users at the top of the desk.
+                headingRef.current?.focus({ preventScroll: true });
+              }
+            }}
+          />
+        ) : (
+          <DaySummaryModal
+            shift={shift}
+            text={text}
+            onNextDay={() => {
+              applyAction(session.startNextDay(), { resetOverlays: true });
+            }}
+            onRestart={() => {
+              applyAction(session.restartShiftOne(), { resetOverlays: true });
+            }}
+          />
+        )}
       </div>
 
       <DropZones

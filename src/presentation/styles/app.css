@@ -927,3 +927,262 @@ body,
   background: #3b6375;
   border-color: #9ad1e6;
 }
+
+/* The room around the desk changes with the job: Babushka's warm kitchen, then the Ministry booth. */
+body[data-room='ministry'] {
+  background: radial-gradient(circle at 50% 20%, #4a4e47 0%, #2d302c 55%, #1a1c1a 100%);
+}
+
+/* Let the room show through around the desk; #app otherwise repaints the kitchen over it. */
+body[data-room] #app {
+  background: transparent;
+}
+
+.desk-ministry .counter-strip {
+  border-bottom-color: #59616a;
+  background: linear-gradient(180deg, rgba(20, 24, 24, 0.25), rgba(20, 24, 24, 0.7));
+}
+
+.desk-ministry .board-stage {
+  background: #252a2a;
+  border-color: #4c5458;
+}
+
+.desk-shell.is-shaking {
+  animation: desk-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes desk-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  12% {
+    transform: translate(-7px, 5px) rotate(-0.6deg);
+  }
+  28% {
+    transform: translate(6px, -4px) rotate(0.5deg);
+  }
+  46% {
+    transform: translate(-4px, 3px);
+  }
+  64% {
+    transform: translate(3px, -2px);
+  }
+  82% {
+    transform: translate(-1px, 1px);
+  }
+}
+
+/* The officer at the door: a cut away from the desk, not a pop-up over it. */
+.doorway {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: #0b0907;
+  cursor: pointer;
+  animation: doorway-open 380ms ease-out;
+}
+
+/* The doorway fills the screen; a ring around the whole viewport would only add noise. */
+.doorway:focus {
+  outline: none;
+}
+
+.doorway-art {
+  width: min(70vw, 300px);
+  height: auto;
+  max-height: 62dvh;
+}
+
+.doorway-line {
+  margin: 0;
+  max-width: 340px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  font-style: italic;
+  line-height: 1.35;
+  text-align: center;
+  color: #e9e1cc;
+}
+
+@keyframes doorway-open {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The draft notice, slammed onto the board. */
+.draft-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 40;
+  width: min(88%, 340px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border: 1px solid #b9a37b;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(0deg, rgba(120, 96, 60, 0.05) 0 1px, transparent 1px 22px),
+    #efe3c4;
+  color: var(--paper-ink);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%) rotate(-2deg);
+  animation: notice-slam 150ms cubic-bezier(0.2, 0.9, 0.25, 1.2);
+}
+
+@keyframes notice-slam {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1.45);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-2deg) scale(1);
+  }
+}
+
+.notice-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #b9a37b;
+}
+
+.notice-seal {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+}
+
+.notice-issuer {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+.notice-title {
+  margin: 2px 0 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.7rem;
+  letter-spacing: 0.14em;
+  text-align: center;
+  color: #2b2118;
+}
+
+.notice-body {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.notice-stamp-box {
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  min-height: 62px;
+  margin-top: 4px;
+  padding: 6px;
+  border: 2px dashed #8d7b5a;
+  border-radius: 6px;
+  background: rgba(255, 250, 235, 0.45);
+  color: var(--paper-muted);
+  font: inherit;
+}
+
+.notice-stamp-box[aria-disabled='true'] {
+  cursor: default;
+}
+
+.notice-stamp-caption {
+  font-size: 0.7rem;
+  font-style: italic;
+}
+
+.notice-stamp-mark {
+  padding: 4px 8px;
+  border: 3px solid var(--stamp-red);
+  border-radius: 4px;
+  color: var(--stamp-red);
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transform: rotate(-8deg);
+  animation: stamp-press 160ms ease-out;
+}
+
+@keyframes stamp-press {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.8);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+
+.draft-notice.is-stamped {
+  animation: notice-away 420ms ease-in 520ms forwards;
+}
+
+@keyframes notice-away {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -150%) rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-shell.is-shaking,
+  .doorway,
+  .draft-notice,
+  .notice-stamp-mark {
+    animation: none;
+  }
+
+  .draft-notice.is-stamped {
+    animation: notice-fade 300ms linear 520ms forwards;
+  }
+}
+
+@keyframes notice-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Short landscape screens: keep the whole notice, stamp included, on the board. */
+@media (max-height: 520px) {
+  .draft-notice {
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    gap: 4px;
+    padding: 10px 12px 12px;
+  }
+
+  .notice-title {
+    font-size: 1.2rem;
+  }
+}

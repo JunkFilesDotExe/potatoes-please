@@ -32,6 +32,19 @@ export interface LocalizedText {
   readonly boardHint: string;
   /** Day-one hint once peeling has started: how to send the potato on. */
   readonly carryHint: string;
+  /** Words for the knock at the door, the officer and the draft notice that end the kitchen day. */
+  readonly conscription: {
+    readonly knockQuip: string;
+    readonly farewellQuip: string;
+    readonly doorwayAria: string;
+    readonly officerLine: string;
+    readonly noticeTitle: string;
+    readonly noticeBody: string;
+    readonly noticeIssuer: string;
+    readonly stampBoxLabel: string;
+    readonly stampAria: string;
+    readonly stampedMark: string;
+  };
   readonly flipButton: string;
   readonly potButton: string;
   readonly chuteButton: string;

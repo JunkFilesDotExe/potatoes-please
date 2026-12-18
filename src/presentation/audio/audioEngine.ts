@@ -26,6 +26,9 @@ const MUSIC_LOOP_END_SAMPLE: Readonly<Record<MusicTrackId, number>> = {
 const DRAFT_DROP_CLIP = 'track2_draft_drop';
 const DRAFT_DROP_END_SAMPLE = 529200;
 
+/** Everything the conscription scene plays, fetched before the last kitchen potato is judged. */
+const CONSCRIPTION_CLIPS = ['door_knock', 'draft_slam', DRAFT_DROP_CLIP, 'track2_ministry'] as const;
+
 /** Lead time so a drop and the loop it hands off to are both scheduled in the future, never late. */
 const SCHEDULE_LEAD_S = 0.05;
 
@@ -61,8 +64,8 @@ export interface AudioEngine {
 
 /**
  * Web Audio playback engine with mobile gesture unlock, OGG/M4A selection, SFX throttling,
- * sample-accurate music loops, a click-free hard cut, and a drop stem that hands off on the beat to
- * the Ministry loop. The conscription scene that uses the last two is not wired yet.
+ * sample-accurate music loops, a click-free hard cut, and the draft notice landing: the slam and a
+ * drop stem start on the same sample, and the stem hands off on the beat to the Ministry loop.
  */
 export function createAudioEngine(): AudioEngine {
   const format = detectPreferredFormat();
@@ -212,24 +215,33 @@ export function createAudioEngine(): AudioEngine {
     activeMusicTrack = 'track2_ministry';
     const generation = musicGeneration;
 
-    void Promise.all([loadBuffer(DRAFT_DROP_CLIP), loadBuffer('track2_ministry')]).then(([drop, loop]) => {
+    void Promise.all([
+      loadBuffer(DRAFT_DROP_CLIP),
+      loadBuffer('track2_ministry'),
+      loadBuffer('draft_slam'),
+    ]).then(([drop, loop, slam]) => {
       if (disposed || ctx === null || generation !== musicGeneration) {
         return;
       }
+      const dropStart = ctx.currentTime + SCHEDULE_LEAD_S;
       if (loop === null) {
         activeMusicTrack = null;
-        return;
-      }
-      const dropStart = ctx.currentTime + SCHEDULE_LEAD_S;
-      if (drop === null) {
+      } else if (drop === null) {
         // Without the stem, the Ministry day still gets its loop.
         createMusicSource(loop, 'track2_ministry')?.start(dropStart);
-        return;
+      } else {
+        const dropDuration = DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE;
+        // Trim to the rendered length so encoder tail padding never plays over the loop.
+        createMusicSource(drop, null)?.start(dropStart, 0, dropDuration);
+        createMusicSource(loop, 'track2_ministry')?.start(dropStart + dropDuration);
       }
-      const dropDuration = DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE;
-      // Trim to the rendered length so encoder tail padding never plays over the loop.
-      createMusicSource(drop, null)?.start(dropStart, 0, dropDuration);
-      createMusicSource(loop, 'track2_ministry')?.start(dropStart + dropDuration);
+      // Full voice gain on the drop's first sample; tools/audio checks the mix keeps headroom.
+      if (slam !== null && sfxGain !== null && !muted) {
+        const slamSource = ctx.createBufferSource();
+        slamSource.buffer = slam;
+        slamSource.connect(sfxGain);
+        slamSource.start(dropStart);
+      }
     });
   };
 
@@ -310,6 +322,11 @@ export function createAudioEngine(): AudioEngine {
             break;
           case 'duck_brief':
             duckMusicBriefly();
+            break;
+          case 'prepare_conscription':
+            for (const clip of CONSCRIPTION_CLIPS) {
+              void loadBuffer(clip);
+            }
             break;
           case 'hard_cut':
             stopMusic();
