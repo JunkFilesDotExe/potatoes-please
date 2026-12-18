@@ -3,35 +3,33 @@
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
+
 import numpy as np
-from scipy import signal
 import soundfile as sf
 
-SR = 44100
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dsp import (
+    SR,
+    butter_bandpass,
+    butter_highpass,
+    butter_lowpass,
+    linear_reverb,
+    make_room_ir,
+    midi_to_hz,
+    pan_stereo,
+    peaking_eq,
+)
 
 
-def midi_to_hz(midi: float) -> float:
-    return 440.0 * (2.0 ** ((midi - 69.0) / 12.0))
-
-
-def butter_bandpass(x: np.ndarray, lo_hz: float, hi_hz: float, order: int = 2) -> np.ndarray:
-    b, a = signal.butter(order, [max(lo_hz / (SR * 0.5), 0.001), min(hi_hz / (SR * 0.5), 0.95)], btype="band")
-    return signal.lfilter(b, a, x, axis=0)
-
-
-def butter_lowpass(x: np.ndarray, cutoff_hz: float, order: int = 2) -> np.ndarray:
-    b, a = signal.butter(order, min(cutoff_hz / (SR * 0.5), 0.95), btype="low")
-    return signal.lfilter(b, a, x, axis=0)
-
-
-def finish_sfx(mono_or_stereo: np.ndarray, target_peak_db: float = -3.0) -> np.ndarray:
+def finish_sfx(mono_or_stereo: np.ndarray, target_peak_db: float = -3.0, fade_in_s: float = 0.002) -> np.ndarray:
     """Normalize cleanly, apply tiny edge fades to guarantee zero click, and return stereo float32."""
     sig = np.asarray(mono_or_stereo, dtype=np.float64)
     if sig.ndim == 1:
         sig = np.column_stack((sig, sig))
     n = len(sig)
-    fade_in = min(int(0.002 * SR), n // 8)
+    fade_in = min(int(fade_in_s * SR), n // 8)
     fade_out = min(int(0.012 * SR), n // 4)
     if fade_in > 0:
         sig[:fade_in] *= np.linspace(0.0, 1.0, fade_in)[:, None]
@@ -51,12 +49,9 @@ def synth_peel_scrape() -> np.ndarray:
     t = np.arange(n, dtype=np.float64) / SR
     noise = rng.standard_normal(n)
 
-    # Gentle swelling glide envelope (22ms attack so repeated triggers never sound like machine-gun snares)
     env = np.minimum(t / 0.022, 1.0) * np.exp(-t / 0.060)
-    # Soft starchy skin texture (800-2200 Hz) + subtle crisp blade hiss (2600-4600 Hz)
     skin = butter_bandpass(noise, 750.0, 2100.0, order=2)
     blade = butter_bandpass(noise, 2600.0, 4600.0, order=2) * 0.34
-    # Subtle micro-ripple (38 Hz) simulates blade gliding over natural skin texture
     ripple = 0.80 + 0.20 * np.sin(2.0 * math.pi * 38.0 * t)
 
     sig = (skin + blade) * env * ripple
@@ -70,7 +65,6 @@ def synth_knife_gouge() -> np.ndarray:
     t = np.arange(n, dtype=np.float64) / SR
     noise = rng.standard_normal(n)
 
-    # Wet starchy slice sweep + muted root-vegetable crunch
     thump = np.sin(2.0 * math.pi * (128.0 * np.exp(-t / 0.024) + 62.0) * t) * np.exp(-t / 0.032) * 0.45
     slice_env = np.minimum(t / 0.008, 1.0) * np.exp(-t / 0.048)
     wet_slice = butter_bandpass(noise, 1400.0, 4400.0, order=2) * slice_env * 0.62
@@ -86,7 +80,6 @@ def synth_eye_pop() -> np.ndarray:
     n = int(0.135 * SR)
     t = np.arange(n, dtype=np.float64) / SR
 
-    # Upward pitch pop (260 Hz -> 590 Hz in 24ms) + soft wooden flick
     freq = 260.0 + 340.0 * (1.0 - np.exp(-t / 0.016))
     phase = 2.0 * math.pi * np.cumsum(freq) / SR
     pop = np.sin(phase) * np.exp(-t / 0.026) * np.minimum(t / 0.003, 1.0)
@@ -102,11 +95,9 @@ def synth_tuber_flip() -> np.ndarray:
     t = np.arange(n, dtype=np.float64) / SR
     noise = rng.standard_normal(n)
 
-    # Gentle air whoosh (0..80ms)
     whoosh_env = np.sin(math.pi * np.clip(t / 0.095, 0.0, 1.0)) ** 1.4
     whoosh = butter_bandpass(noise, 380.0, 1450.0) * whoosh_env * 0.32
 
-    # Soft board landing thud at t=75ms
     t2 = np.maximum(t - 0.072, 0.0)
     gate = (t >= 0.072).astype(np.float64)
     thud_f = 95.0 + 65.0 * np.exp(-t2 / 0.018)
@@ -123,22 +114,18 @@ def synth_pot_plop() -> np.ndarray:
     n = int(0.32 * SR)
     t = np.arange(n, dtype=np.float64) / SR
 
-    # Pure resonant water bubble sweep (230 Hz -> 690 Hz)
     drop_f = 230.0 + 460.0 * (1.0 - np.exp(-t / 0.038))
     drop_ph = 2.0 * math.pi * np.cumsum(drop_f) / SR
     plop = np.sin(drop_ph) * np.exp(-t / 0.044) * np.minimum(t / 0.005, 1.0) * 0.85
 
-    # Secondary tiny bubble echo at t=68ms
     t_b2 = np.maximum(t - 0.068, 0.0)
     g_b2 = (t >= 0.068).astype(np.float64)
     b2_f = 380.0 + 440.0 * (1.0 - np.exp(-t_b2 / 0.025))
     b2_ph = 2.0 * math.pi * np.cumsum(b2_f) / SR
     bubble2 = np.sin(b2_ph) * np.exp(-t_b2 / 0.030) * g_b2 * 0.34
 
-    # Subtle damped pot rim warmth
     pot_ring = 0.14 * np.sin(2.0 * math.pi * 296.0 * t) * np.exp(-t / 0.085)
 
-    # Soft liquid splash shimmer
     t_sp = np.maximum(t - 0.014, 0.0)
     sp_gate = (t >= 0.014).astype(np.float64)
     splash = butter_bandpass(rng.standard_normal(n), 1100.0, 4200.0) * np.exp(-t_sp / 0.036) * sp_gate * 0.24
@@ -155,7 +142,6 @@ def synth_chute_clank() -> np.ndarray:
     t = np.arange(n, dtype=np.float64) / SR
     noise = rng.standard_normal(n)
 
-    # First metallic bin impact at t=0, secondary rattle bounce at t=78ms
     def metal_hit(t_rel: np.ndarray, scale: float) -> np.ndarray:
         modes = (
             0.50 * np.sin(2.0 * math.pi * 195.0 * t_rel) * np.exp(-t_rel / 0.085)
@@ -176,19 +162,17 @@ def synth_chute_clank() -> np.ndarray:
 
 
 def synth_citation_stamp() -> np.ndarray:
-    """Heavy *Papers, Please* rubber-stamp THUNK + crisp mechanical citation printer ticks."""
+    """Heavy rubber-stamp THUNK + crisp mechanical citation printer ticks."""
     rng = np.random.default_rng(107)
     n = int(0.38 * SR)
     t = np.arange(n, dtype=np.float64) / SR
     noise = rng.standard_normal(n)
 
-    # Heavy desk thump (122 Hz -> 50 Hz)
     f = 50.0 + 78.0 * np.exp(-t / 0.020)
     ph = 2.0 * math.pi * np.cumsum(f) / SR
     thunk = np.sin(ph) * np.exp(-t / 0.058) * 0.80
     clack = butter_bandpass(noise, 600.0, 2800.0) * np.exp(-t / 0.016) * 0.55
 
-    # Crisp 4-tick mechanical dot-matrix slip printer feed starting at 115ms
     printer_l = np.zeros(n, dtype=np.float64)
     printer_r = np.zeros(n, dtype=np.float64)
     for idx, tick_s in enumerate((0.115, 0.160, 0.205, 0.250)):
@@ -218,9 +202,9 @@ def synth_shift_pass() -> np.ndarray:
             + 0.07 * np.sin(2.0 * math.pi * (3.0 * f) * t_rel) * np.exp(-t_rel / 0.022)
         ) * np.minimum(t_rel / 0.003, 1.0)
 
-    n1 = warm_chime(t, 74.0)  # D5
+    n1 = warm_chime(t, 74.0)
     t2 = np.maximum(t - 0.085, 0.0)
-    n2 = warm_chime(t2, 81.0) * (t >= 0.085)  # A5
+    n2 = warm_chime(t2, 81.0) * (t >= 0.085)
 
     left = n1 * 0.85 + n2 * 0.72
     right = n1 * 0.72 + n2 * 0.88
@@ -233,10 +217,10 @@ def synth_day_complete() -> np.ndarray:
     t = np.arange(n, dtype=np.float64) / SR
 
     notes = [
-        (0.00, 62.0, 0.16, 0.72),   # D4
-        (0.13, 65.0, 0.16, 0.78),   # F4
-        (0.26, 69.0, 0.16, 0.84),   # A4
-        (0.40, 74.0, 0.72, 1.00),   # D5 resolve
+        (0.00, 62.0, 0.16, 0.72),
+        (0.13, 65.0, 0.16, 0.78),
+        (0.26, 69.0, 0.16, 0.84),
+        (0.40, 74.0, 0.72, 1.00),
     ]
     left = np.zeros(n, dtype=np.float64)
     right = np.zeros(n, dtype=np.float64)
@@ -248,7 +232,6 @@ def synth_day_complete() -> np.ndarray:
         att = np.minimum(t_rel / 0.018, 1.0)
         env = att * np.exp(-t_rel / (dur_s * 0.85 + 0.12)) * gate
 
-        # Warm soft accordion/marimba blend (no harsh waveshaping edge)
         tone = (
             0.70 * np.sin(2.0 * math.pi * f * t_rel)
             + 0.25 * np.sin(4.0 * math.pi * f * t_rel) * np.exp(-t_rel / 0.28)
@@ -259,7 +242,6 @@ def synth_day_complete() -> np.ndarray:
         left += tone * env * vel * math.cos((pan + 1.0) * 0.25 * math.pi)
         right += tone * env * vel * math.sin((pan + 1.0) * 0.25 * math.pi)
 
-    # Warm final Dm chord bloom underneath D5 (D4 + F4 + A4)
     t_harm = np.maximum(t - 0.40, 0.0)
     gate_h = (t >= 0.40).astype(np.float64)
     att_h = np.minimum(t_harm / 0.035, 1.0)
@@ -273,6 +255,141 @@ def synth_day_complete() -> np.ndarray:
     return finish_sfx(np.column_stack((left, right)), target_peak_db=-2.5)
 
 
+def synth_door_knock() -> np.ndarray:
+    """Three rigid knuckle knocks on a solid wooden kitchen door, set in a small room."""
+    rng = np.random.default_rng(108)
+    n = int(1.15 * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+    mono = np.zeros(n, dtype=np.float64)
+
+    hits = [
+        (0.018, 1.000, 0.84),
+        (0.295, 0.992, 0.94),
+        (0.588, 1.012, 1.00),
+    ]
+    for idx, (start_s, p_scale, vel) in enumerate(hits):
+        tr = np.maximum(t - start_s, 0.0)
+        gate = (t >= start_s).astype(np.float64)
+        noise = rng.standard_normal(n)
+
+        # Hardwood knuckle-tap click + sharp mid wood grain tick
+        att_click = np.minimum(tr / 0.0006, 1.0)
+        knuckle_click = butter_bandpass(noise, 950.0, 2900.0, order=2) * np.exp(-tr / 0.0032) * 0.72
+        hardwood_tick = (
+            0.34 * np.sin(2.0 * math.pi * (860.0 * p_scale) * tr) * np.exp(-tr / 0.0045)
+            + 0.22 * np.sin(2.0 * math.pi * (1420.0 * p_scale) * tr) * np.exp(-tr / 0.0028)
+        ) * att_click
+
+        # Rigid oak door panel resonances (fixed modes avoid drum-head pitch sweep)
+        att_body = np.minimum(tr / 0.0014, 1.0)
+        cavity_modes = (
+            0.70 * np.sin(2.0 * math.pi * (114.0 * p_scale) * tr) * np.exp(-tr / 0.040)
+            + 0.62 * np.sin(2.0 * math.pi * (174.0 * p_scale) * tr) * np.exp(-tr / 0.030)
+            + 0.48 * np.sin(2.0 * math.pi * (272.0 * p_scale) * tr) * np.exp(-tr / 0.020)
+            + 0.28 * np.sin(2.0 * math.pi * (432.0 * p_scale) * tr) * np.exp(-tr / 0.012)
+            + 0.14 * np.sin(2.0 * math.pi * (645.0 * p_scale) * tr) * np.exp(-tr / 0.008)
+        ) * att_body
+        wood_thud = butter_bandpass(noise, 180.0, 760.0, order=2) * np.exp(-tr / 0.011) * 0.56
+
+        mono += (knuckle_click + hardwood_tick + cavity_modes + wood_thud) * gate * vel * (1.0 + 0.02 * idx)
+
+    dry = pan_stereo(mono, -0.16)
+    ir = make_room_ir(
+        duration_s=0.45,
+        seed=1080,
+        low_decay_s=0.14,
+        mid_decay_s=0.09,
+        air_decay_s=0.04,
+        air_weight=0.02,
+        early_scale=0.65,
+    )
+    wet = linear_reverb(dry, ir)
+    sig = dry * 0.88 + wet * 0.22
+    sig = butter_highpass(sig, 58.0, order=2)
+    sig = peaking_eq(sig, 180.0, q=1.25, gain_db=2.5)
+    sig = peaking_eq(sig, 1250.0, q=1.1, gain_db=1.8)
+    sig = np.tanh(sig * 1.15)
+    return finish_sfx(sig, target_peak_db=-2.4, fade_in_s=0.0015)
+
+
+def synth_draft_slam() -> np.ndarray:
+    """Earthquake-weight Draft Notice slap on wooden desk: loudest non-clipping SFX in the game."""
+    rng = np.random.default_rng(109)
+    n = int(1.05 * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+    noise_l = rng.standard_normal(n)
+    noise_r = rng.standard_normal(n)
+    noise_mid = 0.5 * (noise_l + noise_r)
+
+    # 1. Explosive stiff-cardstock paper slap + leather-palm impact on oak plank desk
+    att = np.minimum(t / 0.0007, 1.0)
+    paper_snap_l = butter_bandpass(noise_l, 1250.0, 4600.0, order=2) * np.exp(-t / 0.010) * 0.96
+    paper_snap_r = butter_bandpass(noise_r, 1250.0, 4600.0, order=2) * np.exp(-t / 0.010) * 0.96
+    palm_crack = butter_bandpass(noise_mid, 280.0, 1080.0, order=2) * np.exp(-t / 0.016) * 0.88
+
+    # 2. Solid oak plank tabletop resonances (strong 114-284 Hz punch so phone speakers feel the slam)
+    plank_modes = (
+        0.64 * np.sin(2.0 * math.pi * 114.0 * t) * np.exp(-t / 0.052)
+        + 0.46 * np.sin(2.0 * math.pi * 172.0 * t) * np.exp(-t / 0.036)
+        + 0.26 * np.sin(2.0 * math.pi * 284.0 * t) * np.exp(-t / 0.022)
+    ) * att
+
+    # 3. Structural desk/floor seismic shockwave (weighty sustain without buzzy overdrive)
+    sub_f = 42.0 + 68.0 * np.exp(-t / 0.018)
+    sub_ph = 2.0 * math.pi * np.cumsum(sub_f) / SR
+    sub_boom = np.sin(sub_ph) * np.exp(-t / 0.26) * 1.15
+    bench_weight = (
+        0.66 * np.sin(2.0 * math.pi * 58.0 * t) * np.exp(-t / 0.19)
+        + 0.40 * np.sin(2.0 * math.pi * 88.0 * t) * np.exp(-t / 0.13)
+    ) * att
+
+    # 4. Realistic physical desk settle & enamel pot/tray shudder (filtered noise, no synth pings)
+    settle_t = np.maximum(t - 0.046, 0.0)
+    settle_g = (t >= 0.046).astype(np.float64)
+    desk_settle = (
+        0.30 * np.sin(2.0 * math.pi * 58.0 * settle_t) * np.exp(-settle_t / 0.065)
+        + 0.26 * butter_bandpass(noise_mid, 140.0, 520.0, order=2) * np.exp(-settle_t / 0.020)
+    ) * settle_g
+
+    rattle_l = np.zeros(n, dtype=np.float64)
+    rattle_r = np.zeros(n, dtype=np.float64)
+    for idx, (st, lo_hz, hi_hz, dec, amp) in enumerate((
+        (0.034, 480.0, 1250.0, 0.018, 0.24),
+        (0.088, 620.0, 1650.0, 0.014, 0.15),
+        (0.154, 420.0, 980.0, 0.016, 0.08),
+    )):
+        tr_l = np.maximum(t - st, 0.0)
+        tr_r = np.maximum(t - (st + 0.0025), 0.0)
+        rattle_l += butter_bandpass(noise_l, lo_hz, hi_hz, order=2) * np.exp(-tr_l / dec) * (t >= st) * amp
+        rattle_r += butter_bandpass(noise_r, lo_hz, hi_hz, order=2) * np.exp(-tr_r / dec) * (t >= (st + 0.0025)) * amp
+
+    mono_core = sub_boom + bench_weight + plank_modes + palm_crack + desk_settle
+    dry = np.column_stack(
+        (
+            mono_core + paper_snap_l * att + rattle_l,
+            mono_core + paper_snap_r * att + rattle_r,
+        )
+    )
+    ir = make_room_ir(
+        duration_s=0.60,
+        seed=1090,
+        low_decay_s=0.22,
+        mid_decay_s=0.14,
+        air_decay_s=0.05,
+        air_weight=0.02,
+        early_scale=0.55,
+    )
+    wet = linear_reverb(dry, ir)
+    stereo = dry * 0.90 + wet * 0.22
+    stereo = butter_highpass(stereo, 28.0, order=2)
+    stereo = peaking_eq(stereo, 58.0, q=1.0, gain_db=2.6)
+    stereo = peaking_eq(stereo, 170.0, q=1.1, gain_db=1.8)
+    # Controlled soft saturation keeps high momentary loudness while -1.15 dBFS WAV leaves headroom for AAC/Vorbis
+    stereo = np.tanh(stereo * 1.32)
+    stereo = np.tanh(stereo * 1.08)
+    return finish_sfx(stereo, target_peak_db=-1.15, fade_in_s=0.001)
+
+
 SFX_GENERATORS = {
     "peel_scrape": synth_peel_scrape,
     "knife_gouge": synth_knife_gouge,
@@ -283,10 +400,13 @@ SFX_GENERATORS = {
     "citation_stamp": synth_citation_stamp,
     "shift_pass": synth_shift_pass,
     "day_complete": synth_day_complete,
+    "door_knock": synth_door_knock,
+    "draft_slam": synth_draft_slam,
 }
 
 
-def build_all_sfx(out_dir: Path) -> dict[str, Path]:
+def build_all_sfx(out_dir: Path, *, write_audition: bool = False) -> dict[str, Path]:
+    """Render all SFX WAV files and optionally a combined audition reel."""
     out_dir.mkdir(parents=True, exist_ok=True)
     rendered: dict[str, Path] = {}
     audition_parts: list[np.ndarray] = []
@@ -297,18 +417,20 @@ def build_all_sfx(out_dir: Path) -> dict[str, Path]:
         wav_path = out_dir / f"{name}.wav"
         sf.write(wav_path, audio, SR, subtype="PCM_16")
         rendered[name] = wav_path
-        audition_parts.append(audio)
-        audition_parts.append(gap)
+        if write_audition:
+            audition_parts.append(audio)
+            audition_parts.append(gap)
 
-    audition = np.vstack(audition_parts)
-    audition_path = out_dir / "sfx_audition.wav"
-    sf.write(audition_path, audition, SR, subtype="PCM_16")
+    if write_audition:
+        audition = np.vstack(audition_parts)
+        audition_path = out_dir / "sfx_audition.wav"
+        sf.write(audition_path, audition, SR, subtype="PCM_16")
     return rendered
 
 
 def main() -> None:
     out_dir = Path(__file__).resolve().parent / "sfx_wav"
-    rendered = build_all_sfx(out_dir)
+    rendered = build_all_sfx(out_dir, write_audition=True)
     for name, path in rendered.items():
         data, _ = sf.read(path)
         print(f"{name:16s} -> {len(data)/SR:.3f}s | {path.name}")
