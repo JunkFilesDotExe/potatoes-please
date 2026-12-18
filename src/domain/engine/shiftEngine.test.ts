@@ -13,7 +13,9 @@ import {
   startDay,
   type ShiftState,
 } from './shiftEngine';
+import { SHOCK_WORKER_PAY_BONUS } from '../economy/blueprints';
 import { createLoadout } from '../economy/loadout';
+import { summarizeTuber } from '../potato/tuberMetrics';
 
 function peelTuberCompletely(state: ShiftState): ShiftState {
   const { front, back } = state.currentTuber.sides;
@@ -95,26 +97,39 @@ describe('shiftEngine', () => {
     expect(lastEvents.some((e) => e.type === 'DayCompleted')).toBe(true);
   });
 
-  it('pays the shock-worker bonus and cuts with the honed knife', () => {
-    const plain = startDay(1, 50).state;
-    const kitted = startDay(1, 50, createLoadout(['shock_worker_badge', 'honed_knife'])).state;
+  it('pays the shock-worker bonus on Ministry days', () => {
+    // Seed 51 opens Day 2 on a sprouted potato that passes once peeled (seed 50 is contraband).
+    const plain = startDay(2, 51).state;
+    const kitted = startDay(2, 51, createLoadout(['shock_worker_badge'])).state;
 
     const plainPay = judgeCurrentTuber(peelTuberCompletely(plain), 'pot').state.earningsTotal;
     const kittedPay = judgeCurrentTuber(peelTuberCompletely(kitted), 'pot').state.earningsTotal;
-    expect(kittedPay - plainPay).toBe(3);
+    expect(plainPay).toBeGreaterThan(0);
+    expect(kittedPay - plainPay).toBe(SHOCK_WORKER_PAY_BONUS);
+  });
 
-    const stroke = { fromX: 0.35, fromY: 0.5, toX: 0.65, toY: 0.5, speedNormalized: 0.9 };
-    const plainCut = applyBoardStroke(startDay(1, 50).state, stroke).events[0];
-    const honedCut = applyBoardStroke(startDay(1, 50, createLoadout(['honed_knife'])).state, stroke)
-      .events[0];
-    if (plainCut?.type !== 'StrokeApplied' || honedCut?.type !== 'StrokeApplied') {
-      throw new Error('expected stroke events');
+  it('wastes less flesh peeling a whole potato fast with the honed knife', () => {
+    const rasterPeel = (start: ShiftState): number => {
+      let state = start;
+      for (let pass = 0; pass < 2; pass += 1) {
+        for (let y = 0.15; y <= 0.85; y += 0.03) {
+          state = applyBoardStroke(state, {
+            fromX: 0.1,
+            fromY: y,
+            toX: 0.9,
+            toY: y,
+            speedNormalized: 0.85,
+          }).state;
+        }
+        state = flipCurrentTuber(state).state;
+      }
+      return summarizeTuber(state.currentTuber).fleshWasteRatio;
+    };
+    for (const seed of [50, 51, 52]) {
+      const plain = rasterPeel(startDay(2, seed).state);
+      const honed = rasterPeel(startDay(2, seed, createLoadout(['honed_knife'])).state);
+      expect(honed).toBeLessThan(plain * 0.85);
     }
-    // A wider edge covers more of the potato per stroke and bites less flesh where it passes.
-    const fleshPerCell = (result: { fleshRemoved: number; cellsTouched: number }): number =>
-      result.fleshRemoved / result.cellsTouched;
-    expect(honedCut.result.cellsTouched).toBeGreaterThan(plainCut.result.cellsTouched);
-    expect(fleshPerCell(honedCut.result)).toBeLessThan(fleshPerCell(plainCut.result));
   });
 
   it('supports deterministic dev helper commands without DOM', () => {

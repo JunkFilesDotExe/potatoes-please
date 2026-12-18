@@ -12,7 +12,6 @@ import {
 } from '../rules/grading';
 import {
   applyToolStroke,
-  resolveToolSpec,
   type StrokeResult,
   type ToolId,
   type ToolStroke,
@@ -190,7 +189,7 @@ export function applyBoardStroke(
   const result = applyToolStroke(
     state.currentTuber,
     { ...stroke, tool: state.activeTool },
-    resolveToolSpec(state.activeTool, state.loadout.honedKnife),
+    state.loadout.honedKnife,
   );
 
   return {

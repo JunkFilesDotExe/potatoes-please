@@ -53,10 +53,9 @@ export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
   },
 };
 
-/** The knife after the honed-knife blueprint: a wider edge that shaves less flesh when hurried. */
+/** The knife after the honed-knife blueprint: a keener edge that shaves less flesh per stroke. */
 export const HONED_PARING_KNIFE: ToolSpec = {
   ...TOOL_SPECS.paring_knife,
-  brushRadiusCells: 5.6,
   fleshShaveBase: 1.5,
   fleshShaveSpeedMultiplier: 5,
   recklessNickMin: 1,
@@ -249,8 +248,9 @@ function carveCell(
 export function applyToolStroke(
   tuber: TuberState,
   stroke: ToolStroke,
-  spec: ToolSpec = TOOL_SPECS[stroke.tool],
+  honedKnife = false,
 ): StrokeResult {
+  const spec = resolveToolSpec(stroke.tool, honedKnife);
   const side = tuber.sides[tuber.activeSide];
   const size = side.size;
 
