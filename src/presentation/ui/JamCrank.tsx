@@ -38,6 +38,7 @@ export function JamCrank({ text, kind, onCues, onCleared, onClose, onFocusLost }
   const [turned, setTurned] = useState(0);
   const crankRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeLatest = useRef(onClose);
   closeLatest.current = onClose;
   const focusLostLatest = useRef(onFocusLost);
@@ -46,10 +47,17 @@ export function JamCrank({ text, kind, onCues, onCleared, onClose, onFocusLost }
 
   // Focus moves to the crank, and back to whatever opened it when the crank goes away.
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = document.activeElement;
+    // Safari doesn't focus a pressed button, which leaves the body; that counts as no opener.
+    const opener = active instanceof HTMLElement && active !== document.body ? active : null;
     crankRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
+      // Escape belongs to the crank only while focus is on it, not on a panel opened over it.
+      const target = event.target;
+      const mine =
+        target === document.body ||
+        (target instanceof Node && dialogRef.current?.contains(target) === true);
+      if (event.key === 'Escape' && mine && !event.defaultPrevented) {
         closeLatest.current();
       }
     };
@@ -69,6 +77,7 @@ export function JamCrank({ text, kind, onCues, onCleared, onClose, onFocusLost }
 
   return (
     <div
+      ref={dialogRef}
       class="jam-crank-overlay"
       role="dialog"
       aria-modal="true"
