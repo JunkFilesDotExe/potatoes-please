@@ -1,4 +1,5 @@
 import type { DomainEvent } from '../../domain/engine/shiftEngine';
+import type { InspectorKind } from '../../domain/rules/directives';
 
 export type SfxId =
   | 'peel_scrape'
@@ -31,6 +32,18 @@ export type AudioCueCommand =
       readonly action: 'duck_brief' | 'hard_cut' | 'drop_into_ministry';
     };
 
+const MUSIC_BY_INSPECTOR: Readonly<Record<InspectorKind, MusicTrackId>> = {
+  babushka: 'track1_main_shift',
+  ministry: 'track2_ministry',
+};
+
+/**
+ * Builds the cue that keeps the day's music playing: Babushka's kitchen theme or the Ministry loop.
+ */
+export function createDayMusicCue(inspector: InspectorKind): AudioCueCommand {
+  return { kind: 'music', action: 'ensure_playing', track: MUSIC_BY_INSPECTOR[inspector] };
+}
+
 /**
  * Maps deterministic domain events into abstract audio cues without touching Web Audio or DOM.
  */
@@ -43,7 +56,7 @@ export function mapDomainEventsToAudioCues(
   for (const event of events) {
     switch (event.type) {
       case 'DayStarted': {
-        cues.push({ kind: 'music', track: 'track1_main_shift', action: 'ensure_playing' });
+        cues.push(createDayMusicCue(event.directive.inspector));
         break;
       }
       case 'StrokeApplied': {

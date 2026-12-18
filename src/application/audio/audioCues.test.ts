@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDayDirective } from '../../domain/rules/directives';
 import { summarizeTuber } from '../../domain/potato/tuberMetrics';
 import { generateTuber } from '../../domain/potato/tuberGenerator';
-import { mapDomainEventsToAudioCues } from './audioCues';
+import { createDayMusicCue, mapDomainEventsToAudioCues } from './audioCues';
 
 describe('mapDomainEventsToAudioCues', () => {
   it('maps day start, tactile peel strokes, gouges, and eye pops accurately', () => {
@@ -109,5 +109,18 @@ describe('mapDomainEventsToAudioCues', () => {
       { kind: 'sfx', sfx: 'day_complete', gain: 0.9 },
       { kind: 'music', action: 'duck_brief' },
     ]);
+  });
+
+  it('plays the kitchen theme on Babushka days and the Ministry loop on Ministry days', () => {
+    const cues = mapDomainEventsToAudioCues([
+      { type: 'DayStarted', dayNumber: 1, directive: getDayDirective(1), variety: 'young_yellow' },
+      { type: 'DayStarted', dayNumber: 2, directive: getDayDirective(2), variety: 'russet' },
+    ]);
+
+    expect(cues).toEqual([
+      { kind: 'music', action: 'ensure_playing', track: 'track1_main_shift' },
+      { kind: 'music', action: 'ensure_playing', track: 'track2_ministry' },
+    ]);
+    expect(createDayMusicCue('ministry')).toEqual(cues[1]);
   });
 });

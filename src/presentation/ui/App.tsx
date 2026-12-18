@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { mapDomainEventsToAudioCues } from '../../application/audio/audioCues';
+import { createDayMusicCue, mapDomainEventsToAudioCues } from '../../application/audio/audioCues';
 import type { Locale } from '../../application/i18n/messages';
 import {
   createGameSession,
@@ -39,7 +39,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     const engine = audioRef.current;
     const handleFirstGesture = (): void => {
       engine?.unlock();
-      engine?.dispatchCues([{ kind: 'music', action: 'ensure_playing', track: 'track1_main_shift' }]);
+      engine?.dispatchCues([createDayMusicCue(session.getSnapshot().shift.directive.inspector)]);
     };
     window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
     window.addEventListener('keydown', handleFirstGesture, { once: true });
