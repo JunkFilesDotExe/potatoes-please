@@ -98,7 +98,6 @@ export interface LocalizedText {
   readonly earningsLabel: string;
   readonly finesLabel: string;
   readonly netPayLabel: string;
-  readonly restartDayOne: string;
   /** Settings button that drops the career and goes back to Babushka's kitchen. */
   readonly startOverLabel: string;
   /** The same button, asking for a second press before anything is lost. */

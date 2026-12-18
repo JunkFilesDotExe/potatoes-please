@@ -177,7 +177,6 @@ export const EN_MESSAGES: LocalizedText = {
   earningsLabel: 'Gross Pay',
   finesLabel: 'Fines',
   netPayLabel: 'Net Pay',
-  restartDayOne: 'Restart Day 1',
   startOverLabel: 'Start over',
   startOverConfirm: 'Tap again to start over',
   rulebookLimitsHeading: 'Active Ministry Tolerances',

@@ -177,7 +177,6 @@ export const RU_MESSAGES: LocalizedText = {
   earningsLabel: 'Начислено',
   finesLabel: 'Штрафы',
   netPayLabel: 'На руки',
-  restartDayOne: 'С начала (День 1)',
   startOverLabel: 'Начать заново',
   startOverConfirm: 'Нажмите ещё раз',
   rulebookLimitsHeading: 'Допуски на текущую смену',

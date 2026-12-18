@@ -642,8 +642,7 @@ body,
   gap: 8px;
 }
 
-.summary-primary-btn,
-.summary-secondary-btn {
+.summary-primary-btn {
   flex: 1 1 0;
   padding: 10px 8px;
 }
