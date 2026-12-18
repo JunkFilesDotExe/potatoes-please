@@ -14,7 +14,7 @@ const initialLocale = resolveLocale(navigator.language);
 const devMode =
   import.meta.env.DEV || new URLSearchParams(window.location.search).get('dev') === '1';
 
-render(
-  <App initialLocale={initialLocale} devMode={devMode} store={createBrowserStore()} />,
-  rootElement,
-);
+// Playtest builds keep their own saves, so dev shortcuts never write over a real career.
+const store = createBrowserStore(devMode ? 'dev:' : '');
+
+render(<App initialLocale={initialLocale} devMode={devMode} store={store} />, rootElement);
