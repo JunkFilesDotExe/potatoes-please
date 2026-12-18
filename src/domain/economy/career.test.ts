@@ -75,10 +75,24 @@ describe('requisition desk', () => {
     }
   });
 
-  it('is deterministic per seed and day, and never offers what the player owns', () => {
+  it('puts the Y-peeler first among four cards and shuffles the rest by seed', () => {
+    const orders = new Set<string>();
+    for (const seed of [1, 7, 2026, 99_999, 31_337]) {
+      for (const day of [3, 4, 5]) {
+        const offer = draftBlueprints(seed, day, NEW_CAREER);
+        expect(offer).toHaveLength(3);
+        expect(offer[0]).toBe('bourgeois_peeler');
+        orders.add(offer.join());
+      }
+    }
+    expect(orders.size).toBeGreaterThan(1);
+  });
+
+  it('never offers what the player owns', () => {
     const career = { balance: 500, blueprints: ['bourgeois_peeler' as const] };
-    expect(draftBlueprints(11, 4, career)).toEqual(draftBlueprints(11, 4, career));
-    expect(draftBlueprints(11, 4, career)).not.toContain('bourgeois_peeler');
+    for (const day of [2, 3, 4]) {
+      expect(draftBlueprints(11, day, career)).not.toContain('bourgeois_peeler');
+    }
   });
 
   it('charges the price once, only for an offered card the player can afford', () => {
