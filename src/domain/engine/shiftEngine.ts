@@ -118,9 +118,11 @@ function listAvailableTools(directive: DirectiveSet, loadout: ShiftLoadout): rea
 export function startDay(
   dayNumber: number,
   seed: number,
-  loadout: ShiftLoadout = BASE_LOADOUT,
+  requested: ShiftLoadout = BASE_LOADOUT,
 ): ShiftCommandResult {
   const directive = getDayDirective(dayNumber);
+  // Requisitioned kit belongs to the Ministry; Babushka's kitchen runs on her own knife.
+  const loadout = directive.inspector === 'ministry' ? requested : BASE_LOADOUT;
   const currentTuber = spawnNextTuber(seed, directive.dayNumber, 0, directive);
   const availableTools = listAvailableTools(directive, loadout);
   const activeTool = availableTools[0] ?? 'paring_knife';

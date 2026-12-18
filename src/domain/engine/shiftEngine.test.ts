@@ -14,7 +14,7 @@ import {
   type ShiftState,
 } from './shiftEngine';
 import { SHOCK_WORKER_PAY_BONUS } from '../economy/blueprints';
-import { createLoadout } from '../economy/loadout';
+import { BASE_LOADOUT, createLoadout } from '../economy/loadout';
 import { summarizeTuber } from '../potato/tuberMetrics';
 
 function peelTuberCompletely(state: ShiftState): ShiftState {
@@ -106,6 +106,12 @@ describe('shiftEngine', () => {
     const kittedPay = judgeCurrentTuber(peelTuberCompletely(kitted), 'pot').state.earningsTotal;
     expect(plainPay).toBeGreaterThan(0);
     expect(kittedPay - plainPay).toBe(SHOCK_WORKER_PAY_BONUS);
+  });
+
+  it('leaves requisitioned kit out of Babushka kitchen', () => {
+    const kitchen = startDay(1, 50, createLoadout(['bourgeois_peeler', 'inspection_lamp'])).state;
+    expect(kitchen.loadout).toEqual(BASE_LOADOUT);
+    expect(kitchen.availableTools).toEqual(['paring_knife']);
   });
 
   it('wastes less flesh peeling a whole potato fast with the honed knife', () => {
