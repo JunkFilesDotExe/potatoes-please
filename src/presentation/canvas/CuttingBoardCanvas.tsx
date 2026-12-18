@@ -9,10 +9,21 @@ import {
   type ToolCursorState,
 } from './boardEffects';
 import { renderCuttingBoardScene } from './boardRenderer';
+import {
+  buzzOnLift,
+  dropZoneAt,
+  isOnPotato,
+  paintCarriedTuber,
+  hideOverlay,
+  placeAtClientPoint,
+  prefersReducedMotion,
+  showAtClientPoint,
+  type DropZoneId,
+} from './boardPickup';
 import { computeTuberViewport } from './boardViewport';
 import { createHeightfieldBlitter } from './heightfieldBlitter';
 
-export type DropZoneId = 'pot' | 'chute';
+export type { DropZoneId } from './boardPickup';
 
 interface CuttingBoardCanvasProps {
   readonly tuber: TuberState;
@@ -25,15 +36,19 @@ interface CuttingBoardCanvasProps {
   readonly onCarryHover: (zone: DropZoneId | null) => void;
   /** A carried tuber released over a drop zone; released anywhere else it returns to the board. */
   readonly onCarryDrop: (zone: DropZoneId) => void;
+  /** Tells the desk a potato is in hand, so nothing else can send or swap it meanwhile. */
+  readonly onCarryChange: (carrying: boolean) => void;
 }
 
 /** Share of the on-board tuber size that a carried tuber is drawn at, as if lifted towards you. */
 const CARRY_SCALE = 0.62;
+const FLIP_DURATION_MS = 220;
+const HIDDEN_CURSOR: ToolCursorState = { visible: false, x: 0, y: 0, angleRad: 0, pressing: false };
 
-function dropZoneAt(clientX: number, clientY: number): DropZoneId | null {
-  const zone = document.elementFromPoint(clientX, clientY)?.closest('[data-drop-zone]');
-  const id = zone?.getAttribute('data-drop-zone');
-  return id === 'pot' || id === 'chute' ? id : null;
+interface TuberIdentity {
+  readonly seed: number;
+  readonly side: TuberSide;
+  readonly revision: number;
 }
 
 interface FlipAnimation {
@@ -52,75 +67,60 @@ export function CuttingBoardCanvas({
   onStrokeSegment,
   onCarryHover,
   onCarryDrop,
+  onCarryChange,
 }: CuttingBoardCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const carryCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const carryRingRef = useRef<HTMLDivElement | null>(null);
   const carryingRef = useRef(false);
+  /** Seed of the potato in hand; a drop only counts if that same potato is still on the board. */
+  const carriedSeedRef = useRef<number | null>(null);
   const particlesRef = useRef<PeelParticle[]>([]);
-  const cursorRef = useRef<ToolCursorState>({
-    visible: false,
-    x: 0,
-    y: 0,
-    angleRad: 0,
-    pressing: false,
-  });
+  const cursorRef = useRef<ToolCursorState>(HIDDEN_CURSOR);
   const flipAnimRef = useRef<FlipAnimation | null>(null);
-  const prevTuberIdentityRef = useRef<{ seed: number; side: TuberSide; revision: number }>({
+  const identity: TuberIdentity = {
     seed: tuber.seed,
     side: tuber.activeSide,
     revision: tuberRevision,
-  });
-
-  const latestPropsRef = useRef({
-    tuber,
-    tuberRevision,
-    activeTool,
-    disabled,
-    onStrokeSegment,
-    onCarryHover,
-    onCarryDrop,
-  });
-  latestPropsRef.current = {
-    tuber,
-    tuberRevision,
-    activeTool,
-    disabled,
-    onStrokeSegment,
-    onCarryHover,
-    onCarryDrop,
   };
+  const prevTuberIdentityRef = useRef<TuberIdentity>(identity);
+  const latestProps = {
+    tuber,
+    tuberRevision,
+    activeTool,
+    disabled,
+    onStrokeSegment,
+    onCarryHover,
+    onCarryDrop,
+    onCarryChange,
+  };
+  const latestPropsRef = useRef(latestProps);
+  latestPropsRef.current = latestProps;
 
   const dirtyBlitRef = useRef(true);
   const requestFrameRef = useRef<(() => void) | null>(null);
 
-  if (prevTuberIdentityRef.current.seed !== tuber.seed) {
-    prevTuberIdentityRef.current = {
-      seed: tuber.seed,
-      side: tuber.activeSide,
-      revision: tuberRevision,
-    };
+  const previous = prevTuberIdentityRef.current;
+  if (previous.seed !== identity.seed) {
+    // A potato in hand that was replaced (e.g. from the dev tools) leaves; the new one is on the board.
+    hideOverlay(carryCanvasRef.current);
+    carryingRef.current = false;
     flipAnimRef.current = null;
     particlesRef.current = [];
-    dirtyBlitRef.current = true;
-  } else if (prevTuberIdentityRef.current.side !== tuber.activeSide) {
+  } else if (previous.side !== identity.side) {
     flipAnimRef.current = {
-      fromSide: prevTuberIdentityRef.current.side,
-      toSide: tuber.activeSide,
+      fromSide: previous.side,
+      toSide: identity.side,
       startMs: performance.now(),
-      durationMs: 220,
+      durationMs: prefersReducedMotion() ? 0 : FLIP_DURATION_MS,
     };
-    prevTuberIdentityRef.current = {
-      seed: tuber.seed,
-      side: tuber.activeSide,
-      revision: tuberRevision,
-    };
-    dirtyBlitRef.current = true;
-  } else if (prevTuberIdentityRef.current.revision !== tuberRevision) {
-    prevTuberIdentityRef.current = {
-      seed: tuber.seed,
-      side: tuber.activeSide,
-      revision: tuberRevision,
-    };
+  }
+  if (
+    previous.seed !== identity.seed ||
+    previous.side !== identity.side ||
+    previous.revision !== identity.revision
+  ) {
+    prevTuberIdentityRef.current = identity;
     dirtyBlitRef.current = true;
   }
 
@@ -228,53 +228,56 @@ export function CuttingBoardCanvas({
     observer.observe(canvas);
     syncSize();
 
-    const moveCarried = (clientX: number, clientY: number): void => {
-      const ghost = carryCanvasRef.current;
-      if (ghost !== null) {
-        ghost.style.transform = `translate(${String(clientX)}px, ${String(clientY)}px) translate(-50%, -50%)`;
-      }
-    };
-
     const endCarry = (): void => {
       carryingRef.current = false;
-      const ghost = carryCanvasRef.current;
-      if (ghost !== null) {
-        ghost.hidden = true;
-      }
+      carriedSeedRef.current = null;
+      hideOverlay(carryCanvasRef.current);
       latestPropsRef.current.onCarryHover(null);
+      latestPropsRef.current.onCarryChange(false);
       scheduleFrame();
+    };
+
+    const hideCarryRing = (): void => {
+      hideOverlay(carryRingRef.current);
     };
 
     const detachPointer = attachBoardPointerAdapter(canvas, {
       isInputBlocked: () => latestPropsRef.current.disabled || flipAnimRef.current !== null,
-      canCarry: () => !latestPropsRef.current.disabled && flipAnimRef.current === null,
+      canCarryAt: (normX, normY) =>
+        !latestPropsRef.current.disabled &&
+        flipAnimRef.current === null &&
+        isOnPotato(latestPropsRef.current.tuber, normX, normY),
+      onCarryArm: (clientX, clientY) => {
+        showAtClientPoint(carryRingRef.current, clientX, clientY);
+      },
+      onCarryDisarm: hideCarryRing,
       onCarryStart: (clientX, clientY) => {
         const ghost = carryCanvasRef.current;
-        const ghostCtx = ghost?.getContext('2d') ?? null;
-        if (ghost === null || ghostCtx === null || cachedTuberCanvas === null) {
-          return;
-        }
         const size = computeTuberViewport(cssWidth, cssHeight).tuberSizePx * CARRY_SCALE;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        ghost.width = Math.round(size * dpr);
-        ghost.height = Math.round(size * dpr);
-        ghost.style.width = `${String(size)}px`;
-        ghost.style.height = `${String(size)}px`;
-        ghostCtx.clearRect(0, 0, ghost.width, ghost.height);
-        ghostCtx.drawImage(cachedTuberCanvas, 0, 0, ghost.width, ghost.height);
-        moveCarried(clientX, clientY);
-        ghost.hidden = false;
+        if (ghost === null || cachedTuberCanvas === null) {
+          return false;
+        }
+        if (!paintCarriedTuber(ghost, cachedTuberCanvas, size)) {
+          return false;
+        }
+        showAtClientPoint(ghost, clientX, clientY);
         carryingRef.current = true;
+        carriedSeedRef.current = latestPropsRef.current.tuber.seed;
+        latestPropsRef.current.onCarryChange(true);
+        buzzOnLift();
         scheduleFrame();
+        return true;
       },
       onCarryMove: (clientX, clientY) => {
-        moveCarried(clientX, clientY);
+        placeAtClientPoint(carryCanvasRef.current, clientX, clientY);
         latestPropsRef.current.onCarryHover(dropZoneAt(clientX, clientY));
       },
       onCarryEnd: (clientX, clientY) => {
+        const { tuber: boardTuber, disabled: deskBusy } = latestPropsRef.current;
+        const sameTuber = carriedSeedRef.current === boardTuber.seed;
         const zone = clientX === null || clientY === null ? null : dropZoneAt(clientX, clientY);
         endCarry();
-        if (zone !== null) {
+        if (zone !== null && sameTuber && !deskBusy) {
           latestPropsRef.current.onCarryDrop(zone);
         }
       },
@@ -307,6 +310,10 @@ export function CuttingBoardCanvas({
       }
       observer.disconnect();
       detachPointer();
+      hideCarryRing();
+      if (carryingRef.current) {
+        endCarry();
+      }
     };
   }, []);
 
@@ -319,6 +326,7 @@ export function CuttingBoardCanvas({
         data-testid="cutting-board"
       />
       {hintText !== null ? <div class="board-hint">{hintText}</div> : null}
+      <div ref={carryRingRef} class="carry-ring" hidden aria-hidden="true" />
       <canvas ref={carryCanvasRef} class="carried-tuber" hidden aria-hidden="true" />
     </div>
   );
