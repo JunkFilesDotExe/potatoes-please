@@ -58,7 +58,6 @@ export function RequisitionDesk({
           const words = text.blueprints[id];
           const issued = requisitioned === id;
           const affordable = canRequisition(career, offer, id);
-          const open = requisitioned === null && affordable;
           return (
             <li
               key={id}
@@ -76,18 +75,18 @@ export function RequisitionDesk({
                   <span class="blueprint-price">{text.formatCredits(BLUEPRINTS[id].price)}</span>
                   {issued ? (
                     <span class="blueprint-issued">{text.evening.issuedMark}</span>
+                  ) : requisitioned !== null ? (
+                    <span class="blueprint-note">{text.evening.onePerEvening}</span>
                   ) : (
                     <button
                       type="button"
                       class="blueprint-requisition"
-                      disabled={!open}
+                      disabled={!affordable}
                       onClick={() => {
                         onRequisition(id);
                       }}
                     >
-                      {requisitioned === null && !affordable
-                        ? text.evening.notEnough
-                        : text.evening.requisition}
+                      {affordable ? text.evening.requisition : text.evening.notEnough}
                     </button>
                   )}
                 </div>
