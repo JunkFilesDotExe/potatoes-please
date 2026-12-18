@@ -16,7 +16,6 @@ from dsp import (
     add_linear,
     add_wrapped,
     butter_bandpass,
-    butter_highpass,
     butter_lowpass,
     circular_reverb,
     linear_reverb,

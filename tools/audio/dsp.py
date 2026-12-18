@@ -57,7 +57,7 @@ def add_linear(buf: np.ndarray, start_idx: int, chunk: np.ndarray) -> None:
 
 
 def butter_lowpass(x: np.ndarray, cutoff_hz: float, order: int = 2) -> np.ndarray:
-    """Apply zero-lag causal Butterworth low-pass filter along time axis."""
+    """Apply a causal Butterworth low-pass filter along the time axis (lfilter, so it adds phase lag)."""
     wn = max(min(cutoff_hz / (SR * 0.5), 0.95), 0.001)
     b, a = signal.butter(order, wn, btype="low")
     return signal.lfilter(b, a, x, axis=0)
