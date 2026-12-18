@@ -36,7 +36,7 @@ export type AudioCueCommand =
       readonly action: 'duck_brief' | 'prepare_conscription' | 'hard_cut' | 'drop_into_ministry';
     };
 
-/** The two beats of the conscription scene that carry sound. */
+/** The beats of the conscription scene that carry sound. */
 export type ConscriptionBeat = 'arrive' | 'knock' | 'slam';
 
 const MUSIC_BY_INSPECTOR: Readonly<Record<InspectorKind, MusicTrackId>> = {

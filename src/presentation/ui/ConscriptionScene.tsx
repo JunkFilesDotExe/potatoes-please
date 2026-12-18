@@ -31,8 +31,11 @@ interface ConscriptionSceneProps {
   readonly onSlam: () => void;
   /** Reports each beat, and null once the scene is gone. */
   readonly onStageChange: (stage: ConscriptionStage | null) => void;
-  /** The player stamped the notice and has seen it: start the Ministry day. */
-  readonly onReport: () => void;
+  /**
+   * The player stamped the notice and has seen it: start the Ministry day. `hadFocus` says the
+   * scene held keyboard focus, which leaves with it.
+   */
+  readonly onReport: (hadFocus: boolean) => void;
 }
 
 function OfficerInDoorway() {
@@ -109,10 +112,18 @@ export function ConscriptionScene({
   const callbacksRef = useRef({ onCues, onSlam, onStageChange, onReport });
   callbacksRef.current = { onCues, onSlam, onStageChange, onReport };
   const doorwayTimerRef = useRef<number | null>(null);
+  const doorwayRef = useRef<HTMLElement | null>(null);
+  const noticeRef = useRef<HTMLElement | null>(null);
   const stampRef = useRef<HTMLButtonElement | null>(null);
+  const landedRef = useRef(false);
   const reportedRef = useRef(false);
 
   const landNotice = (): void => {
+    // The hold timer, a tap and a key can all arrive before the doorway is gone.
+    if (landedRef.current) {
+      return;
+    }
+    landedRef.current = true;
     if (doorwayTimerRef.current !== null) {
       window.clearTimeout(doorwayTimerRef.current);
       doorwayTimerRef.current = null;
@@ -127,7 +138,8 @@ export function ConscriptionScene({
       return;
     }
     reportedRef.current = true;
-    callbacksRef.current.onReport();
+    const hadFocus = noticeRef.current?.contains(document.activeElement) ?? false;
+    callbacksRef.current.onReport(hadFocus);
   };
 
   useEffect(() => {
@@ -167,16 +179,8 @@ export function ConscriptionScene({
       };
     }
     if (stage === 'doorway') {
-      const skipOnKey = (event: KeyboardEvent): void => {
-        if (SKIP_KEYS.has(event.key)) {
-          event.preventDefault();
-          landNotice();
-        }
-      };
-      window.addEventListener('keydown', skipOnKey);
-      return () => {
-        window.removeEventListener('keydown', skipOnKey);
-      };
+      // Take focus off the controls the doorway now covers, so keys reach the doorway.
+      doorwayRef.current?.focus({ preventScroll: true });
     }
     if (stage === 'stamped') {
       const timer = window.setTimeout(report, STAMPED_FALLBACK_MS);
@@ -199,10 +203,18 @@ export function ConscriptionScene({
     <>
       {stage === 'doorway' ? (
         <section
+          ref={doorwayRef}
           class="doorway"
           data-testid="conscription-doorway"
           aria-label={text.conscription.doorwayAria}
+          tabIndex={-1}
           onClick={landNotice}
+          onKeyDown={(event) => {
+            if (SKIP_KEYS.has(event.key)) {
+              event.preventDefault();
+              landNotice();
+            }
+          }}
         >
           <OfficerInDoorway />
           <p class="doorway-line" role="alert">
@@ -213,6 +225,7 @@ export function ConscriptionScene({
 
       {stage === 'notice' || stage === 'stamped' ? (
         <article
+          ref={noticeRef}
           class={`draft-notice${stage === 'stamped' ? ' is-stamped' : ''}`}
           data-testid="draft-notice"
           aria-labelledby="draft-notice-title"
@@ -241,6 +254,12 @@ export function ConscriptionScene({
             aria-describedby="draft-notice-title draft-notice-body"
             aria-disabled={!noticeArmed || stage === 'stamped'}
             onClick={stamp}
+            onKeyDown={(event) => {
+              // A key still held from skipping the doorway must not stamp the notice on repeat.
+              if (event.repeat) {
+                event.preventDefault();
+              }
+            }}
           >
             {stage === 'stamped' ? (
               <span class="notice-stamp-mark">{text.conscription.stampedMark}</span>

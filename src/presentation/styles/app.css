@@ -990,6 +990,11 @@ body[data-room] #app {
   animation: doorway-open 380ms ease-out;
 }
 
+/* The doorway fills the screen; a ring around the whole viewport would only add noise. */
+.doorway:focus {
+  outline: none;
+}
+
 .doorway-art {
   width: min(70vw, 300px);
   height: auto;
@@ -1023,8 +1028,6 @@ body[data-room] #app {
   left: 50%;
   z-index: 40;
   width: min(88%, 340px);
-  max-height: calc(100% - 16px);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1173,6 +1176,8 @@ body[data-room] #app {
 /* Short landscape screens: keep the whole notice, stamp included, on the board. */
 @media (max-height: 520px) {
   .draft-notice {
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
     gap: 4px;
     padding: 10px 12px 12px;
   }

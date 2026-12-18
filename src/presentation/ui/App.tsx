@@ -7,6 +7,7 @@ import {
 } from '../../application/session/gameSession';
 import { isConscriptionAfter } from '../../domain/rules/directives';
 import type { ToolId } from '../../domain/tools/peelTool';
+import { prefersReducedMotion } from '../canvas/boardPickup';
 import { CuttingBoardCanvas, type DropZoneId } from '../canvas/CuttingBoardCanvas';
 import { BoardControls } from './BoardControls';
 import { CitationSlip } from './CitationSlip';
@@ -258,13 +259,17 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             text={text}
             onCues={audio.play}
             onSlam={() => {
-              setShaking(true);
+              if (!prefersReducedMotion()) {
+                setShaking(true);
+              }
             }}
             onStageChange={setConscriptionStage}
-            onReport={() => {
+            onReport={(hadFocus) => {
               applyAction(session.startNextDay(), { resetOverlays: true });
-              // The focused stamp leaves with the scene; land keyboard users at the top of the desk.
-              headingRef.current?.focus();
+              if (hadFocus) {
+                // The focused stamp leaves with the scene; land keyboard users at the top of the desk.
+                headingRef.current?.focus({ preventScroll: true });
+              }
             }}
           />
         ) : (
