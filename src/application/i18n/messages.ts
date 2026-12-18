@@ -99,6 +99,10 @@ export interface LocalizedText {
   readonly finesLabel: string;
   readonly netPayLabel: string;
   readonly restartDayOne: string;
+  /** Settings button that drops the career and goes back to Babushka's kitchen. */
+  readonly startOverLabel: string;
+  /** The same button, asking for a second press before anything is lost. */
+  readonly startOverConfirm: string;
   readonly rulebookLimitsHeading: string;
   readonly ruleSkinLimit: (maxPct: number) => string;
   readonly ruleDirtLimit: (maxPct: number) => string;

@@ -142,24 +142,17 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
         quip={counterQuip}
       >
         <SettingsGear
-          text={text}
-          muted={snapshot.muted}
-          volume={snapshot.volume}
+          session={session}
+          snapshot={snapshot}
           devMode={devMode}
-          onToggleMute={() => {
-            audio.unlock();
-            setSnapshot(session.toggleMute());
-          }}
-          onChangeVolume={(nextVolume) => {
-            audio.unlock();
-            setSnapshot(session.setVolume(nextVolume));
-          }}
-          onToggleLocale={() => {
-            setSnapshot(session.toggleLocale());
-          }}
+          onSettings={setSnapshot}
+          onUnlockAudio={audio.unlock}
           onOpenDev={() => {
             setMemoOpen(false);
             setDevOpen(true);
+          }}
+          onStartOver={() => {
+            applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk: true });
           }}
         />
       </CounterStrip>

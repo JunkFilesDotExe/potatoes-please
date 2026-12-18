@@ -178,6 +178,8 @@ export const EN_MESSAGES: LocalizedText = {
   finesLabel: 'Fines',
   netPayLabel: 'Net Pay',
   restartDayOne: 'Restart Day 1',
+  startOverLabel: 'Start over',
+  startOverConfirm: 'Tap again to start over',
   rulebookLimitsHeading: 'Active Ministry Tolerances',
   ruleSkinLimit: (maxPct: number) => `Remaining skin cap: ${String(maxPct)}%`,
   ruleDirtLimit: (maxPct: number) => `Remaining dirt cap: ${String(maxPct)}%`,

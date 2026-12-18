@@ -1807,3 +1807,13 @@ body[data-room] #app {
     letter-spacing: 0;
   }
 }
+
+.settings-start-over {
+  align-self: flex-start;
+}
+
+.settings-start-over.is-confirming {
+  border-color: #8a2a1f;
+  background: #b23a2a;
+  color: #fff4e6;
+}

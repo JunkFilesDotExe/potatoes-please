@@ -178,6 +178,8 @@ export const RU_MESSAGES: LocalizedText = {
   finesLabel: 'Штрафы',
   netPayLabel: 'На руки',
   restartDayOne: 'С начала (День 1)',
+  startOverLabel: 'Начать заново',
+  startOverConfirm: 'Нажмите ещё раз',
   rulebookLimitsHeading: 'Допуски на текущую смену',
   ruleSkinLimit: (maxPct: number) => `Остаток кожуры: до ${String(maxPct)}%`,
   ruleDirtLimit: (maxPct: number) => `Остаток грязи: до ${String(maxPct)}%`,
