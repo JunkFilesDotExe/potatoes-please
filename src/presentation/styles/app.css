@@ -805,12 +805,28 @@ body,
   transform: rotate(-4deg);
 }
 
-/* Stays in reach at the bottom of the card while the blueprints scroll under it. */
+/* At the desk only the blueprints scroll; the heading and the next-day button stay in view. */
+.summary-card.is-desk {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.summary-card.is-desk .requisition-desk {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.summary-card.is-desk .blueprint-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .requisition-next {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   width: 100%;
-  box-shadow: 0 -10px 12px -4px var(--paper-bg);
 }
 
 .memo-drawer-list + .memo-drawer-subheading {
@@ -1363,14 +1379,23 @@ body[data-room] #app {
   }
 }
 
-/* Short landscape screens: keep the whole notice, stamp included, on the board, and lay the
-   blueprints side by side in the width that's there. */
-@media (max-height: 520px) {
+/* Short landscape screens: the evening takes the whole window rather than the short board, and
+   lays the blueprints side by side in the width that's there. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .day-complete-overlay {
+    position: fixed;
+    z-index: 15;
+    border-radius: 0;
+  }
+
+  .summary-card {
+    max-width: 760px;
+  }
+
   .requisition-desk {
     gap: 6px;
   }
 
-  .requisition-lead,
   .blueprint-flavor {
     display: none;
   }
@@ -1394,7 +1419,10 @@ body[data-room] #app {
   .blueprint-footer {
     flex-wrap: wrap;
   }
+}
 
+/* Short screens: keep the whole notice, stamp included, on the board. */
+@media (max-height: 520px) {
   .draft-notice {
     max-height: calc(100% - 16px);
     overflow-y: auto;

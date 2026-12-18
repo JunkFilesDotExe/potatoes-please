@@ -55,7 +55,7 @@ export function DaySummaryModal({
     // Its own key, so the desk opens at the top rather than wherever the ledger was scrolled.
     return (
       <section class="day-complete-overlay" data-testid="day-summary" key="desk">
-        <div class="summary-card">
+        <div class="summary-card is-desk">
           <RequisitionDesk
             text={text}
             nextDay={nextDay}
