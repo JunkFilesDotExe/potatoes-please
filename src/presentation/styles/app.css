@@ -805,8 +805,12 @@ body,
   transform: rotate(-4deg);
 }
 
+/* Stays in reach at the bottom of the card while the blueprints scroll under it. */
 .requisition-next {
+  position: sticky;
+  bottom: 0;
   width: 100%;
+  box-shadow: 0 -10px 12px -4px var(--paper-bg);
 }
 
 .memo-drawer-list + .memo-drawer-subheading {
@@ -1354,8 +1358,38 @@ body[data-room] #app {
   }
 }
 
-/* Short landscape screens: keep the whole notice, stamp included, on the board. */
+/* Short landscape screens: keep the whole notice, stamp included, on the board, and lay the
+   blueprints side by side in the width that's there. */
 @media (max-height: 520px) {
+  .requisition-desk {
+    gap: 6px;
+  }
+
+  .requisition-lead,
+  .blueprint-flavor {
+    display: none;
+  }
+
+  .blueprint-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .blueprint-card {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .blueprint-art {
+    width: 32px;
+    height: 32px;
+  }
+
+  .blueprint-footer {
+    flex-wrap: wrap;
+  }
+
   .draft-notice {
     max-height: calc(100% - 16px);
     overflow-y: auto;
