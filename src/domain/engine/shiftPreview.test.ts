@@ -12,7 +12,7 @@ describe('createShiftPreview', () => {
     expect(first).toEqual(second);
     expect(first.dayNumber).toBe(1);
     expect(first.inspector).toBe('babushka');
-    expect(first.quotaTarget).toBe(6);
+    expect(first.quotaTarget).toBe(3);
     expect(first.boardResolution).toBe(DEFAULT_TUBER_GRID_SIZE);
   });
 

@@ -6,7 +6,7 @@ import {
   type TuberState,
 } from '../potato/tuberBuffer';
 import type { VarietyId } from '../potato/variety';
-import { getDayDirective } from './directives';
+import { getDayDirective, isConscriptionAfter } from './directives';
 import { evaluateTuberJudgment } from './grading';
 
 function buildControlledSide(
@@ -106,6 +106,13 @@ describe('directives and grading', () => {
     expect(day3.inspector).toBe('ministry');
     expect(day3.quotaTarget).toBeGreaterThan(day2.quotaTarget);
     expect(day3.maxFleshWasteRatio).not.toBeNull();
+  });
+
+  it('keeps the kitchen to three potatoes and drafts the player only after it', () => {
+    expect(getDayDirective(1).quotaTarget).toBe(3);
+    expect(isConscriptionAfter(1)).toBe(true);
+    expect(isConscriptionAfter(2)).toBe(false);
+    expect(isConscriptionAfter(3)).toBe(false);
   });
 
   it('passes clean tubers in the pot and shifts mood to approving on streaks', () => {

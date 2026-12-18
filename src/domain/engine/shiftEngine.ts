@@ -42,6 +42,7 @@ export type DomainEvent =
     }
   | {
       readonly type: 'TuberJudged';
+      readonly dayNumber: number;
       readonly judgment: TuberJudgment;
       readonly quotaCompleted: number;
       readonly quotaTarget: number;
@@ -223,6 +224,7 @@ export function judgeCurrentTuber(
   const events: DomainEvent[] = [
     {
       type: 'TuberJudged',
+      dayNumber: state.dayNumber,
       judgment,
       quotaCompleted: nextQuotaCompleted,
       quotaTarget: state.directive.quotaTarget,

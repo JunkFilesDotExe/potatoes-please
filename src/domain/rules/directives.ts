@@ -71,12 +71,19 @@ const DAY_THREE_PLUS_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> 
   contrabandPenalty: 18,
 };
 
+/** Babushka's kitchen is a short warm-up: three potatoes, then the knock at the door. */
+const DAY_ONE_QUOTA = 3;
+
+function quotaForDay(dayNumber: number): number {
+  return dayNumber === 1 ? DAY_ONE_QUOTA : 6 + (dayNumber - 1) * 4;
+}
+
 /**
  * Returns the deterministic Ministry/Babushka directive set for a shift day.
  */
 export function getDayDirective(dayNumber: number): DirectiveSet {
   const normalizedDay = Math.max(1, Math.floor(dayNumber));
-  const quotaTarget = 6 + (normalizedDay - 1) * 4;
+  const quotaTarget = quotaForDay(normalizedDay);
 
   if (normalizedDay === 1) {
     return { dayNumber: normalizedDay, quotaTarget, ...DAY_ONE_DIRECTIVE };
@@ -85,4 +92,15 @@ export function getDayDirective(dayNumber: number): DirectiveSet {
     return { dayNumber: normalizedDay, quotaTarget, ...DAY_TWO_DIRECTIVE };
   }
   return { dayNumber: normalizedDay, quotaTarget, ...DAY_THREE_PLUS_DIRECTIVE };
+}
+
+/**
+ * Whether finishing this day ends Babushka's kitchen and drafts the player into the Ministry, i.e.
+ * the day is followed by the conscription scene instead of an ordinary day summary.
+ */
+export function isConscriptionAfter(dayNumber: number): boolean {
+  return (
+    getDayDirective(dayNumber).inspector === 'babushka' &&
+    getDayDirective(dayNumber + 1).inspector === 'ministry'
+  );
 }
