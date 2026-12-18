@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { generateTuber } from '../potato/tuberGenerator';
+import { summarizeTuber } from '../potato/tuberMetrics';
+import type { VarietyId } from '../potato/variety';
+import { getDayDirective } from '../rules/directives';
+import { evaluateInspection } from '../rules/grading';
+import {
+  clearJam,
+  createLineState,
+  deskQueue,
+  runLine,
+  runLineUntilDesk,
+  takeFromDesk,
+  type LineContext,
+  type LineState,
+} from './lineSim';
+import {
+  buildLineGraph,
+  DESK_QUEUE_CAPACITY,
+  filterPort,
+  MAX_DRUM_PASSES,
+  type StationKind,
+} from './productionLine';
+
+const STRICT = getDayDirective(3);
+const POOL: readonly VarietyId[] = ['russet', 'red_import', 'sprouted', 'green_contraband'];
+
+function context(jams = false): LineContext {
+  return {
+    directive: STRICT,
+    seed: 77,
+    jams,
+    spawn: (index) => generateTuber(POOL[index % POOL.length] ?? 'russet', 500 + index * 13),
+  };
+}
+
+function line(stations: readonly StationKind[]): LineState {
+  return createLineState(buildLineGraph(stations));
+}
+
+describe('line layout', () => {
+  it('runs straight from the sack to the desk with no machines', () => {
+    const graph = buildLineGraph([]);
+    expect(graph.nodes.map((node) => node.kind)).toEqual(['sack', 'desk']);
+    expect(graph.edges).toHaveLength(1);
+  });
+
+  it('puts machines in their fixed places and drops a recirculator with no drum', () => {
+    const graph = buildLineGraph(['filter', 'recirculator', 'washer']);
+    expect(graph.nodes.map((node) => node.kind)).toEqual([
+      'sack',
+      'washer',
+      'filter',
+      'desk',
+      'pot',
+      'chute',
+    ]);
+  });
+
+  it('loops the recirculator back into the drum and splits the filter three ways', () => {
+    const graph = buildLineGraph(['washer', 'drum', 'recirculator', 'corer', 'filter']);
+    expect(graph.edges.map((edge) => edge.port).sort()).toEqual(
+      ['loop', 'out', 'out', 'out', 'out', 'out', 'pass', 'rework', 'reject'].sort(),
+    );
+    const loop = graph.edges.find((edge) => edge.port === 'loop');
+    expect(graph.nodes[loop?.from ?? -1]?.kind).toBe('recirculator');
+    expect(graph.nodes[loop?.to ?? -1]?.kind).toBe('drum');
+  });
+});
+
+describe('optical filter', () => {
+  it('rejects what shows solanine and sends work it can see to the desk', () => {
+    const raw = summarizeTuber(generateTuber('russet', 3));
+    expect(filterPort(raw, STRICT)).toBe('rework');
+    const contraband = generateTuber('green_contraband', 3);
+    contraband.sides.front.skinDepth.fill(0);
+    expect(filterPort(summarizeTuber(contraband), STRICT)).toBe('reject');
+  });
+});
+
+describe('line run', () => {
+  it('hands the desk untouched potatoes when no machine stands on the line', () => {
+    const run = runLineUntilDesk(line([]), context());
+    const [first] = deskQueue(run.line);
+    expect(first?.index).toBe(0);
+    expect(first === undefined ? 0 : summarizeTuber(first.tuber).skinRemainingRatio).toBe(1);
+  });
+
+  it('stops the sack once the desk queue and belts are full', () => {
+    const run = runLine(line([]), 60, context());
+    expect(deskQueue(run.line)).toHaveLength(DESK_QUEUE_CAPACITY);
+    const later = runLine(run.line, 60, context());
+    expect(later.line.nextIndex).toBe(run.line.nextIndex);
+    const taken = takeFromDesk(later.line);
+    expect(taken.item?.index).toBe(0);
+    expect(deskQueue(taken.line)).toHaveLength(DESK_QUEUE_CAPACITY - 1);
+  });
+
+  it('sends a potato back through the drum until the skin is gone or it has had its passes', () => {
+    const run = runLine(line(['drum', 'recirculator']), 90, context());
+    const queue = deskQueue(run.line);
+    expect(queue.length).toBeGreaterThan(0);
+    for (const item of queue) {
+      const skin = summarizeTuber(item.tuber).skinRemainingRatio;
+      expect(item.drumPasses).toBeGreaterThanOrEqual(1);
+      expect(skin <= STRICT.maxSkinRemainingRatio || item.drumPasses === MAX_DRUM_PASSES).toBe(
+        true,
+      );
+    }
+  });
+
+  it('lets the filter pot clean potatoes, chute visible contraband and pass the rest on', () => {
+    const full = line(['washer', 'drum', 'recirculator', 'corer', 'filter']);
+    const ctx = context();
+    let state = full;
+    const potted: boolean[] = [];
+    const chuted: VarietyId[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const run = runLine(state, 30, ctx);
+      for (const delivery of run.deliveries) {
+        const summary = summarizeTuber(delivery.item.tuber);
+        if (delivery.bin === 'pot') {
+          potted.push(
+            evaluateInspection(delivery.item.tuber.variety, summary, 'pot', STRICT).passed,
+          );
+        } else {
+          chuted.push(delivery.item.tuber.variety);
+        }
+      }
+      state = run.line;
+      while (deskQueue(state).length > 0) {
+        state = takeFromDesk(state).line;
+      }
+    }
+    expect(potted.length).toBeGreaterThan(5);
+    expect(potted.filter((passed) => passed).length).toBeGreaterThan(potted.length * 0.8);
+    expect(chuted.every((variety) => variety === 'green_contraband')).toBe(true);
+  });
+
+  it('runs the same whether it is driven in one go or in small slices', () => {
+    const stations: StationKind[] = ['washer', 'drum', 'recirculator', 'corer', 'filter'];
+    const whole = runLine(line(stations), 40, context(true));
+    let sliced = line(stations);
+    let delivered = 0;
+    for (let i = 0; i < 400; i += 1) {
+      const run = runLine(sliced, 0.1, context(true));
+      sliced = run.line;
+      delivered += run.deliveries.length;
+    }
+    expect(sliced.nextIndex).toBe(whole.line.nextIndex);
+    expect(delivered).toBe(whole.deliveries.length);
+    expect(sliced.stations.map((s) => s.jammed)).toEqual(whole.line.stations.map((s) => s.jammed));
+  });
+
+  it('jams the drum now and then and starts again once cleared', () => {
+    const ctx = context(true);
+    let state = line(['drum']);
+    let jammedAt = -1;
+    for (let i = 0; i < 600 && jammedAt < 0; i += 1) {
+      state = runLine(state, 1, ctx).line;
+      while (deskQueue(state).length > 0) {
+        state = takeFromDesk(state).line;
+      }
+      jammedAt = state.stations.findIndex((station) => station.jammed);
+    }
+    expect(jammedAt).toBeGreaterThan(0);
+    const stuck = runLine(state, 30, ctx).line;
+    expect(stuck.stations[jammedAt]?.jammed).toBe(true);
+    const cleared = clearJam(stuck, jammedAt, ctx);
+    expect(cleared.stations[jammedAt]?.jammed).toBe(false);
+    expect(cleared.stations[jammedAt]?.item?.drumPasses).toBe(1);
+  });
+});
