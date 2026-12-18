@@ -38,6 +38,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   useEffect(() => {
     const engine = audioRef.current;
     const handleFirstGesture = (): void => {
+      // Either listener may fire first; the other must not start the music a second time.
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
       engine?.unlock();
       engine?.dispatchCues([createDayMusicCue(session.getSnapshot().shift.directive.inspector)]);
     };
