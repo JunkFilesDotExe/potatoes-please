@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-Implemented so far: playable RU/EN Day 1–3 manual peeling on a physical desk, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline. Day 1 is a short three-potato kitchen shift with Babushka on a wooden board; it ends in the conscription scene (a knock, the officer in the doorway, the draft notice slammed down on the drop's first sample, the player's acknowledgement stamp), after which Ministry days run on a steel tray to the Ministry loop. Each Ministry evening closes the day's books (pay, spotless bonus, fines, bunk and machine upkeep, a running balance) and opens the requisition desk, where the player buys one blueprint a night: the Y-peeler, a honed knife, the inspection lamp or the shock worker badge.
+Implemented so far: playable RU/EN Day 1–3 manual peeling on a physical desk, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline. Day 1 is a short three-potato kitchen shift with Babushka on a wooden board; it ends in the conscription scene (a knock, the officer in the doorway, the draft notice slammed down on the drop's first sample, the player's acknowledgement stamp), after which Ministry days run on a steel tray to the Ministry loop. Each Ministry evening closes the day's books (pay, spotless bonus, fines, bunk and equipment upkeep, a running balance) and opens the requisition desk, where the player buys one blueprint a night: the Y-peeler, a honed knife, the inspection lamp, the shock worker badge, or a kitchen helper (soaking tub, peeler drum) that works each potato before it reaches the desk and costs upkeep.
 
 ## Architecture & Hard Boundaries
 
@@ -20,7 +20,7 @@ src/
     rules/        # Day 1–3 escalating directives, Pot vs. Chute grading, citation details
     engine/       # Seeded PRNG, deterministic shift state machine (Commands -> DomainEvents), dev helpers
     economy/      # Career books, blueprint catalog, evening draft, shift loadout
-    factory/      # (Planned Phase 2/3) Directed station-and-belt processing graph
+    factory/      # Prep stations (soaking tub, peeler drum); station-and-belt graph planned
   application/    # Session lifecycle, RU/EN localization, event routing
     audio/        # Pure DomainEvent -> audio cue mapper
     i18n/         # Bilingual RU/EN strings, citation flavor copy, and Intl.PluralRules formatters
