@@ -1,7 +1,7 @@
 import { BLUEPRINTS, BLUEPRINT_IDS, type BlueprintId } from '../../domain/economy/blueprints';
 import { draftBlueprints, type CareerState, type DayLedger } from '../../domain/economy/career';
 import type { ClosedDayTally } from '../../domain/engine/closedDay';
-import { getDayDirective, type InspectorMood } from '../../domain/rules/directives';
+import { getDayDirective, INSPECTOR_MOODS } from '../../domain/rules/directives';
 import type { Locale } from '../i18n/messages';
 
 /** Somewhere small to keep text between visits; reads return null when nothing is kept. */
@@ -14,12 +14,6 @@ export interface SaveStore {
 export const CAREER_KEY = 'potatoes-please/career';
 export const SETTINGS_KEY = 'potatoes-please/settings';
 const SAVE_VERSION = 1;
-const INSPECTOR_MOODS: readonly InspectorMood[] = [
-  'approving',
-  'unimpressed',
-  'suspicious',
-  'furious',
-];
 
 /**
  * A finished day's evening, kept so a reload lands back on the books and the desk. The offer

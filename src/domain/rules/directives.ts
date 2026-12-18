@@ -8,7 +8,8 @@ export type DirectiveCode =
   | 'strict_audit'
   | 'export_grade'
   | 'five_year_plan';
-export type InspectorMood = 'approving' | 'unimpressed' | 'suspicious' | 'furious';
+export const INSPECTOR_MOODS = ['approving', 'unimpressed', 'suspicious', 'furious'] as const;
+export type InspectorMood = (typeof INSPECTOR_MOODS)[number];
 
 export interface DirectiveSet {
   readonly dayNumber: number;
