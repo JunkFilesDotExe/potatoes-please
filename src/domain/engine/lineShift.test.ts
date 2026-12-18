@@ -49,6 +49,18 @@ describe('line shifts', () => {
     expect(tickShift(state, 30).state).toBe(state);
   });
 
+  it('keeps the optical filter off until line shifts begin, so the desk gets every potato', () => {
+    for (const seed of [13, 46, 67]) {
+      const state = startDay(2, seed, withStations(FULL_LINE)).state;
+      expect(state.phase).toBe('active');
+      expect(state.deskEmpty).toBe(false);
+      expect(state.lineJudged).toBe(0);
+      expect(state.line.graph.nodes.some((node) => node.kind === 'filter')).toBe(false);
+    }
+    const lineDay = startDay(LINE_SHIFT_FIRST_DAY, 13, withStations(FULL_LINE)).state;
+    expect(lineDay.line.graph.nodes.some((node) => node.kind === 'filter')).toBe(true);
+  });
+
   it('runs on the clock from the first line shift on', () => {
     const opened = startDay(LINE_SHIFT_FIRST_DAY, 12, withStations([])).state;
     expect(opened.directive.shiftSeconds).toBe(LINE_SHIFT_SECONDS);

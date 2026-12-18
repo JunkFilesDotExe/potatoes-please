@@ -17,7 +17,7 @@ import {
   type ToolId,
   type ToolStroke,
 } from '../tools/peelTool';
-import { finishIfDone, refillDesk } from './lineShift';
+import { finishIfDone, refillDesk, stationsForDay } from './lineShift';
 import { spawnNextTuber } from './tuberSpawner';
 
 export type ShiftPhase = 'active' | 'day_complete';
@@ -142,7 +142,7 @@ export function startDay(
     // Stands in until the line brings the first potato to the desk.
     currentTuber: spawnNextTuber(seed, directive.dayNumber, 0, directive),
     deskEmpty: true,
-    line: createLineState(buildLineGraph(loadout.stations)),
+    line: createLineState(buildLineGraph(stationsForDay(loadout.stations, directive))),
     elapsedSeconds: 0,
     quotaCompleted: 0,
     tubersJudged: 0,

@@ -8,6 +8,7 @@ import {
   type LineDelivery,
   type LineState,
 } from '../factory/lineSim';
+import type { StationKind } from '../factory/productionLine';
 import { summarizeTuber } from '../potato/tuberMetrics';
 import type { DirectiveSet } from '../rules/directives';
 import { evaluateInspection } from '../rules/grading';
@@ -26,6 +27,17 @@ export function lineContextFor(
     jams: directive.shiftSeconds !== null,
     spawn: (index) => spawnNextTuber(seed, dayNumber, index, directive),
   };
+}
+
+/**
+ * The machines that stand on the line today. Before line shifts begin every potato comes to the
+ * desk, so the optical filter stays off and can't fill the pot ahead of the player.
+ */
+export function stationsForDay(
+  stations: readonly StationKind[],
+  directive: DirectiveSet,
+): readonly StationKind[] {
+  return directive.shiftSeconds === null ? stations.filter((kind) => kind !== 'filter') : stations;
 }
 
 function contextOf(state: ShiftState): LineContext {
