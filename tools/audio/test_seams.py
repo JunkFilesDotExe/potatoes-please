@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from export_assets import MAX_SAFE_ENCODED_PEAK_DB
 from sfx import build_all_sfx
 from track1_main_shift import (
     LOOP_END_SAMPLE as T1_LOOP_END,
@@ -32,8 +34,71 @@ from track2_ministry import (
 )
 
 SEAM_CONTEXT_SECONDS = 3
-AUDIO_ENGINE_MUSIC_GAIN = 0.42
-AUDIO_ENGINE_SFX_GAIN = 0.85
+AUDIO_ENGINE_PATH = Path(__file__).resolve().parents[2] / "src" / "presentation" / "audio" / "audioEngine.ts"
+ALIGNMENT_SEARCH_SAMPLES = 4096
+
+
+def _engine_number(source: str, pattern: str) -> float:
+    match = re.search(pattern, source)
+    if match is None:
+        raise AssertionError(f"{AUDIO_ENGINE_PATH.name}: no match for {pattern!r}")
+    return float(match.group(1))
+
+
+def read_engine_constants() -> dict[str, float]:
+    """Read the playback constants the engine hard-codes, so the scripts and the engine can't drift."""
+    source = AUDIO_ENGINE_PATH.read_text(encoding="utf-8")
+    return {
+        "music_gain": _engine_number(source, r"const MUSIC_GAIN = ([0-9.]+);"),
+        "sfx_gain": _engine_number(source, r"const SFX_GAIN = ([0-9.]+);"),
+        "sample_rate": _engine_number(source, r"const MUSIC_SAMPLE_RATE = ([0-9]+);"),
+        "track1_loop_end": _engine_number(source, r"track1_main_shift: ([0-9]+),"),
+        "track2_loop_end": _engine_number(source, r"track2_ministry: ([0-9]+),"),
+        "drop_end": _engine_number(source, r"const DRAFT_DROP_END_SAMPLE = ([0-9]+);"),
+    }
+
+
+def check_engine_constants(engine: dict[str, float]) -> None:
+    expected = {
+        "sample_rate": SR,
+        "track1_loop_end": T1_LOOP_END,
+        "track2_loop_end": T2_LOOP_END,
+        "drop_end": T2_DROP_END,
+    }
+    for key, value in expected.items():
+        if engine[key] != value:
+            raise AssertionError(f"{AUDIO_ENGINE_PATH.name} {key} = {engine[key]:g}, scripts render {value}")
+
+
+def check_encoded_music(name: str, decoded: np.ndarray, rendered: np.ndarray, *, loops: bool) -> dict[str, object]:
+    """Check that a decoded music asset starts on rendered sample 0 and, for loops, still joins cleanly.
+
+    The engine loops from decoded sample 0 to the rendered loop end, so encoder priming that shifts the
+    audio, or a decoded file shorter than the render, would put a click or a gap in every loop.
+    """
+    if len(decoded) < len(rendered):
+        raise AssertionError(f"Encoded {name} is {len(decoded)} samples, shorter than the {len(rendered)} rendered")
+    probe = min(len(rendered), 2 * SR)
+    ref = rendered[:probe].mean(axis=1)
+    dec = decoded[: probe + ALIGNMENT_SEARCH_SAMPLES].mean(axis=1)
+    lags = range(-ALIGNMENT_SEARCH_SAMPLES, ALIGNMENT_SEARCH_SAMPLES + 1, 1)
+    best_lag = max(
+        lags,
+        key=lambda lag: float(np.dot(ref[max(0, -lag) : probe - max(0, lag)], dec[max(0, lag) : probe + min(0, lag)])),
+    )
+    if best_lag != 0:
+        raise AssertionError(f"Encoded {name} is offset by {best_lag} samples from the render")
+
+    entry: dict[str, object] = {"alignment_lag": best_lag}
+    if loops:
+        n = len(rendered)
+        jump = float(np.max(np.abs(decoded[0] - decoded[n - 1])))
+        typical_step = float(np.percentile(np.abs(np.diff(decoded[:n], axis=0)), 99))
+        if jump > typical_step:
+            raise AssertionError(f"Encoded {name} seam jump {jump:.6f} > p99_step {typical_step:.6f}")
+        entry["seam_jump"] = round(jump, 6)
+        entry["p99_sample_step"] = round(typical_step, 6)
+    return entry
 
 
 def _db(linear: float) -> float:
@@ -155,6 +220,15 @@ def main() -> None:
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg_bin = _resolve_ffmpeg(args.ffmpeg)
+    if args.asset_dir is not None and ffmpeg_bin is None:
+        raise SystemExit("--asset-dir needs ffmpeg to decode the assets; pass --ffmpeg or set FFMPEG_BIN")
+    if ffmpeg_bin is None:
+        print("[WARN] ffmpeg not found: SFX momentary loudness is not measured")
+
+    engine = read_engine_constants()
+    check_engine_constants(engine)
+    music_gain = engine["music_gain"]
+    sfx_gain = engine["sfx_gain"]
 
     t1, t2, t2_drop = _load_or_build_music(args.wav_dir)
     if len(t1) != (T1_LOOP_END - T1_LOOP_START):
@@ -230,7 +304,7 @@ def main() -> None:
             raise AssertionError(f"{name} RMS ({st['rms_db']}) >= draft_slam ({slam_rms})")
 
     n_mix = min(len(slam_audio), len(t2_drop))
-    combined = slam_audio[:n_mix] * AUDIO_ENGINE_SFX_GAIN + t2_drop[:n_mix] * AUDIO_ENGINE_MUSIC_GAIN
+    combined = slam_audio[:n_mix] * sfx_gain + t2_drop[:n_mix] * music_gain
     mix_peak_lin = float(np.max(np.abs(combined)))
     mix_peak_db = _db(mix_peak_lin)
     if mix_peak_lin >= 0.98:
@@ -238,23 +312,27 @@ def main() -> None:
             f"Simultaneous draft_slam + track2_draft_drop clips/approaches 0 dBFS at 100% mix: {mix_peak_lin:.4f}"
         )
 
+    rendered_music = {
+        "track1_main_shift": (t1, True),
+        "track2_ministry": (t2, True),
+        "track2_draft_drop": (t2_drop, False),
+    }
     encoded_checks: dict[str, dict[str, object]] = {}
     if args.asset_dir is not None and ffmpeg_bin is not None:
         for ext in ("ogg", "m4a"):
             for asset in sorted(args.asset_dir.glob(f"*.{ext}")):
                 dec = _decode_to_float(ffmpeg_bin, asset)
                 pk_db = _db(float(np.max(np.abs(dec))))
-                if pk_db > -0.10:
+                if pk_db > MAX_SAFE_ENCODED_PEAK_DB:
                     raise AssertionError(f"Encoded {asset.name} clips/exceeds headroom: {pk_db:+.2f} dBFS")
                 entry: dict[str, object] = {
                     "samples": len(dec),
                     "peak_db": pk_db,
                     "rms_db": _rms_db(dec),
                 }
-                if asset.stem in ("track1_main_shift", "track2_ministry") and ext == "ogg":
-                    n_src = T1_LOOP_END if asset.stem == "track1_main_shift" else T2_LOOP_END
-                    loop_slice = dec[:n_src]
-                    entry["ogg_seam_jump"] = round(float(np.max(np.abs(loop_slice[0] - loop_slice[-1]))), 6)
+                if asset.stem in rendered_music:
+                    rendered, loops = rendered_music[asset.stem]
+                    entry.update(check_encoded_music(asset.name, dec, rendered, loops=loops))
                 encoded_checks[asset.name] = entry
 
     report = {
@@ -265,8 +343,8 @@ def main() -> None:
             "track2_drop_to_loop": drop_seam,
         },
         "intro_simultaneous_mix_check": {
-            "sfx_gain": AUDIO_ENGINE_SFX_GAIN,
-            "music_gain": AUDIO_ENGINE_MUSIC_GAIN,
+            "sfx_gain": sfx_gain,
+            "music_gain": music_gain,
             "peak_linear": round(mix_peak_lin, 4),
             "peak_db": mix_peak_db,
         },
@@ -283,9 +361,13 @@ def main() -> None:
             f"| rms {s['pre_200ms_rms_db']:+.2f}->{s['post_200ms_rms_db']:+.2f} dB"
         )
     print(
-        f"[MIX]  slam*0.85 + drop*0.42 peak={mix_peak_lin:.4f} ({mix_peak_db:+.2f} dBFS) | "
+        f"[MIX]  slam*{sfx_gain:g} + drop*{music_gain:g} peak={mix_peak_lin:.4f} ({mix_peak_db:+.2f} dBFS) | "
         f"draft_slam loudest SFX ({slam_peak:+.2f} pk / {slam_rms:+.2f} rms)"
     )
+    for asset_name, entry in encoded_checks.items():
+        if "alignment_lag" in entry:
+            seam = f" seam={entry['seam_jump']:.6f} (p99={entry['p99_sample_step']:.6f})" if "seam_jump" in entry else ""
+            print(f"[ENC]  {asset_name:24s} | lag={entry['alignment_lag']}{seam}")
     print(f"Wrote {report_path}")
 
 

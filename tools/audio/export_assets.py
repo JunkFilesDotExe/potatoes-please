@@ -1,8 +1,8 @@
 """Audio asset generator, WAV master writer, and OGG/M4A encoder for Potatoes, Please.
 
 Synthesizes all music tracks and tactile SFX, writes optional 16-bit WAV masters,
-encodes web (.ogg Vorbis) and Safari (.m4a AAC) assets, and verifies peak
-headroom and durations.
+encodes web (.ogg Vorbis) and Safari (.m4a AAC) assets, checks peak
+headroom and rendered lengths, and reports encoded durations.
 """
 
 from __future__ import annotations
@@ -150,7 +150,7 @@ def measure_ebur128(ffmpeg_bin: str, wav_path: Path, *, pad_tail: bool = False) 
 
 
 def inspect_encoded(ffmpeg_bin: str, ffprobe_bin: str | None, encoded_path: Path) -> dict[str, float | int]:
-    """Decode encoded audio back to float32 WAV to check peak headroom and exact length."""
+    """Decode encoded audio back to float32 WAV to check peak headroom and report its length."""
     with tempfile.TemporaryDirectory() as tmp:
         decoded_wav = Path(tmp) / "decoded.wav"
         run_ffmpeg(
