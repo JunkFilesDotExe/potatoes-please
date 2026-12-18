@@ -51,6 +51,7 @@ export interface LocalizedText {
     readonly bonusLabel: string;
     readonly bunkLabel: string;
     readonly machinesLabel: string;
+    readonly shortfallLabel: string;
     readonly carriedLabel: string;
     readonly balanceLabel: string;
     readonly toDesk: string;

@@ -131,6 +131,7 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
           fines: shift.penaltiesTotal,
           citationsIssued: shift.citationsIssued,
           payPerCleanTuber: shift.directive.payPerCleanTuber,
+          shortfallFine: shift.shortfallFine,
         },
         career,
       );

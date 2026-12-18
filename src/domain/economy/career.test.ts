@@ -18,6 +18,7 @@ const ministryDay: DayResult = {
   fines: 16,
   citationsIssued: 2,
   payPerCleanTuber: 15,
+  shortfallFine: 0,
 };
 
 describe('career books', () => {
@@ -28,6 +29,7 @@ describe('career books', () => {
       grossPay: 150,
       spotlessBonus: 0,
       fines: 16,
+      shortfallFine: 0,
       bunkUpkeep: BUNK_UPKEEP,
       machineUpkeep: 0,
       net: 150 - 16 - BUNK_UPKEEP,
@@ -44,6 +46,15 @@ describe('career books', () => {
     );
     expect(ledger.spotlessBonus).toBe(30);
     expect(ledger.bunkUpkeep).toBe(0);
+  });
+
+  it('fines a short quota and pays no spotless bonus for it', () => {
+    const { ledger } = closeDayBooks(
+      { ...ministryDay, citationsIssued: 0, fines: 0, shortfallFine: 40 },
+      NEW_CAREER,
+    );
+    expect(ledger.spotlessBonus).toBe(0);
+    expect(ledger.net).toBe(150 - 40 - BUNK_UPKEEP);
   });
 
   it('pays no spotless bonus for a day with nothing judged', () => {

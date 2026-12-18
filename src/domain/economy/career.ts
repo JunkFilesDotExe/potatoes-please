@@ -25,6 +25,8 @@ export interface DayResult {
   readonly fines: number;
   readonly citationsIssued: number;
   readonly payPerCleanTuber: number;
+  /** Fine for potatoes short of the quota when a line shift's clock ran out. */
+  readonly shortfallFine: number;
 }
 
 export interface DayLedger {
@@ -32,6 +34,7 @@ export interface DayLedger {
   readonly grossPay: number;
   readonly spotlessBonus: number;
   readonly fines: number;
+  readonly shortfallFine: number;
   readonly bunkUpkeep: number;
   readonly machineUpkeep: number;
   readonly net: number;
@@ -48,14 +51,20 @@ export function closeDayBooks(
 ): { readonly ledger: DayLedger; readonly career: CareerState } {
   const ministryDay = result.inspector === 'ministry';
   const spotlessBonus =
-    result.citationsIssued === 0 && result.grossPay > 0
+    result.citationsIssued === 0 && result.shortfallFine === 0 && result.grossPay > 0
       ? result.payPerCleanTuber * SPOTLESS_BONUS_TUBERS
       : 0;
   const bunkUpkeep = ministryDay ? BUNK_UPKEEP : 0;
   const machineUpkeep = ministryDay
     ? career.blueprints.reduce((sum, id) => sum + BLUEPRINTS[id].dailyUpkeep, 0)
     : 0;
-  const net = result.grossPay + spotlessBonus - result.fines - bunkUpkeep - machineUpkeep;
+  const net =
+    result.grossPay +
+    spotlessBonus -
+    result.fines -
+    result.shortfallFine -
+    bunkUpkeep -
+    machineUpkeep;
   const balanceAfter = career.balance + net;
 
   return {
@@ -64,6 +73,7 @@ export function closeDayBooks(
       grossPay: result.grossPay,
       spotlessBonus,
       fines: result.fines,
+      shortfallFine: result.shortfallFine,
       bunkUpkeep,
       machineUpkeep,
       net,

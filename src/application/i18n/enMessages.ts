@@ -90,6 +90,7 @@ export const EN_MESSAGES: LocalizedText = {
     bonusLabel: 'Spotless Bonus',
     bunkLabel: 'Bunk & Canteen',
     machinesLabel: 'Equipment Upkeep',
+    shortfallLabel: 'Quota Shortfall',
     carriedLabel: 'Carried Over',
     balanceLabel: 'On the Books',
     toDesk: 'To the requisition desk',
