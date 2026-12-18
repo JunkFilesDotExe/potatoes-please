@@ -1,35 +1,62 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { LocalizedText } from '../../application/i18n/messages';
+import type { GameSession, GameSnapshot } from '../../application/session/gameSession';
+import { startOverStep } from './startOverPress';
+
+/** How long "Start over" waits for its second press before it calms down again. */
+const START_OVER_CONFIRM_MS = 4000;
 
 interface SettingsGearProps {
-  readonly text: LocalizedText;
-  readonly muted: boolean;
-  readonly volume: number;
+  readonly session: GameSession;
+  readonly snapshot: GameSnapshot;
   readonly devMode: boolean;
-  readonly onToggleMute: () => void;
-  readonly onChangeVolume: (nextVolume: number) => void;
-  readonly onToggleLocale: () => void;
+  /** Takes the snapshot after a language or sound change. */
+  readonly onSettings: (snapshot: GameSnapshot) => void;
+  readonly onUnlockAudio: () => void;
   readonly onOpenDev: () => void;
+  readonly onStartOver: () => void;
 }
 
 /**
- * One small corner gear that holds everything that isn't the job: language, sound and, in
- * playtest builds, the dev tools.
+ * One small corner gear that holds everything that isn't the job: language, sound, starting the
+ * career over and, in playtest builds, the dev tools.
  */
 export function SettingsGear({
-  text,
-  muted,
-  volume,
+  session,
+  snapshot,
   devMode,
-  onToggleMute,
-  onChangeVolume,
-  onToggleLocale,
+  onSettings,
+  onUnlockAudio,
   onOpenDev,
+  onStartOver,
 }: SettingsGearProps) {
+  const { text, muted, volume } = snapshot;
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const gearRef = useRef<HTMLButtonElement | null>(null);
+  const armedAtRef = useRef<number | null>(null);
   const volumePct = Math.round(volume * 100);
+  // Babushka's kitchen has no career to lose yet.
+  const canStartOver = snapshot.shift.directive.inspector === 'ministry';
+
+  useEffect(() => {
+    if (!open) {
+      setConfirming(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!confirming) {
+      armedAtRef.current = null;
+      return undefined;
+    }
+    const calm = window.setTimeout(() => {
+      setConfirming(false);
+    }, START_OVER_CONFIRM_MS);
+    return () => {
+      window.clearTimeout(calm);
+    };
+  }, [confirming]);
 
   useEffect(() => {
     if (!open) {
@@ -93,7 +120,9 @@ export function SettingsGear({
               class="settings-btn"
               data-testid="lang-toggle"
               aria-label={text.switchLanguageAria}
-              onClick={onToggleLocale}
+              onClick={() => {
+                onSettings(session.toggleLocale());
+              }}
             >
               {text.toggleButtonText}
             </button>
@@ -107,7 +136,10 @@ export function SettingsGear({
               data-testid="mute-toggle"
               aria-pressed={muted}
               aria-label={muted ? text.muteAriaOff : text.muteAriaOn}
-              onClick={onToggleMute}
+              onClick={() => {
+                onUnlockAudio();
+                onSettings(session.toggleMute());
+              }}
             >
               {muted ? text.soundOffLabel : text.soundOnLabel}
             </button>
@@ -123,13 +155,46 @@ export function SettingsGear({
               data-testid="volume-slider"
               aria-label={text.volumeLabel}
               onInput={(event) => {
-                onChangeVolume(Number(event.currentTarget.value) / 100);
+                onUnlockAudio();
+                onSettings(session.setVolume(Number(event.currentTarget.value) / 100));
               }}
+              onChange={session.keepVolume}
             />
             <span class="volume-pct" data-testid="volume-pct">
               {volumePct}%
             </span>
           </div>
+
+          {canStartOver ? (
+            <button
+              type="button"
+              class={`settings-btn settings-start-over${confirming ? ' is-confirming' : ''}`}
+              data-testid="start-over"
+              // The visible prompt is spoken once, by the status line below.
+              aria-label={text.startOverLabel}
+              onKeyDown={(event) => {
+                // A held Enter repeats clicks; only a fresh press counts.
+                if (event.repeat) {
+                  event.preventDefault();
+                }
+              }}
+              onClick={(event) => {
+                const step = startOverStep(armedAtRef.current, event.timeStamp);
+                if (step === 'arm') {
+                  armedAtRef.current = event.timeStamp;
+                  setConfirming(true);
+                } else if (step === 'start_over') {
+                  setOpen(false);
+                  onStartOver();
+                }
+              }}
+            >
+              {confirming ? text.startOverConfirm : text.startOverLabel}
+            </button>
+          ) : null}
+          <span class="sr-only" role="status">
+            {confirming ? text.startOverConfirm : ''}
+          </span>
 
           {devMode ? (
             <button

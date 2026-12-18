@@ -5,6 +5,7 @@ import {
   type GameSnapshot,
   type SessionActionResult,
 } from '../../application/session/gameSession';
+import type { SaveStore } from '../../application/session/savedGame';
 import { isConscriptionAfter } from '../../domain/rules/directives';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { CuttingBoardCanvas, type DropZoneId } from '../canvas/CuttingBoardCanvas';
@@ -30,10 +31,12 @@ import { useLineClock } from './useLineClock';
 interface AppProps {
   readonly initialLocale: Locale;
   readonly devMode?: boolean;
+  /** Where settings and the career are kept between visits; nothing is kept without one. */
+  readonly store?: SaveStore;
 }
 
-export function App({ initialLocale, devMode = false }: AppProps) {
-  const [session] = useState(() => createGameSession(initialLocale));
+export function App({ initialLocale, devMode = false, store }: AppProps) {
+  const [session] = useState(() => createGameSession(initialLocale, undefined, store));
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() => session.getSnapshot());
   const [tuberRevision, setTuberRevision] = useState(0);
   const [memoOpen, setMemoOpen] = useState(false);
@@ -139,24 +142,17 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         quip={counterQuip}
       >
         <SettingsGear
-          text={text}
-          muted={snapshot.muted}
-          volume={snapshot.volume}
+          session={session}
+          snapshot={snapshot}
           devMode={devMode}
-          onToggleMute={() => {
-            audio.unlock();
-            setSnapshot(session.toggleMute());
-          }}
-          onChangeVolume={(nextVolume) => {
-            audio.unlock();
-            setSnapshot(session.setVolume(nextVolume));
-          }}
-          onToggleLocale={() => {
-            setSnapshot(session.toggleLocale());
-          }}
+          onSettings={setSnapshot}
+          onUnlockAudio={audio.unlock}
           onOpenDev={() => {
             setMemoOpen(false);
             setDevOpen(true);
+          }}
+          onStartOver={() => {
+            applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk: true });
           }}
         />
       </CounterStrip>

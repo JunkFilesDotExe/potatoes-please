@@ -15,7 +15,6 @@ interface DaySummaryModalProps {
   readonly text: LocalizedText;
   readonly onRequisition: (blueprint: BlueprintId) => void;
   readonly onNextDay: () => void;
-  readonly onRestart: () => void;
 }
 
 interface LedgerLine {
@@ -41,7 +40,6 @@ export function DaySummaryModal({
   text,
   onRequisition,
   onNextDay,
-  onRestart,
 }: DaySummaryModalProps) {
   const [atDesk, setAtDesk] = useState(false);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -164,17 +162,6 @@ export function DaySummaryModal({
           >
             {offer.length > 0 ? text.evening.toDesk : text.startNextDay(nextDay)}
           </button>
-
-          {shift.dayNumber > 1 ? (
-            <button
-              type="button"
-              class="action-btn action-neutral summary-secondary-btn"
-              data-testid="restart-btn"
-              onClick={onRestart}
-            >
-              {text.restartDayOne}
-            </button>
-          ) : null}
         </div>
       </div>
     </section>

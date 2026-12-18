@@ -642,8 +642,7 @@ body,
   gap: 8px;
 }
 
-.summary-primary-btn,
-.summary-secondary-btn {
+.summary-primary-btn {
   flex: 1 1 0;
   padding: 10px 8px;
 }
@@ -1806,4 +1805,14 @@ body[data-room] #app {
     font-size: 0.42rem;
     letter-spacing: 0;
   }
+}
+
+.settings-start-over {
+  align-self: flex-start;
+}
+
+.settings-start-over.is-confirming {
+  border-color: #8a2a1f;
+  background: #b23a2a;
+  color: #fff4e6;
 }

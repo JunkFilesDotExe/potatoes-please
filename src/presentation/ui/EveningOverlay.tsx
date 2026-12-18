@@ -66,10 +66,6 @@ export function EveningOverlay({
         const refocusDesk = hasFocusInEveningOverlay();
         onAction(session.startNextDay(), { resetOverlays: true, refocusDesk });
       }}
-      onRestart={() => {
-        const refocusDesk = hasFocusInEveningOverlay();
-        onAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk });
-      }}
     />
   );
 }

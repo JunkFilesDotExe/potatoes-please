@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { resolveLocale } from './application/session/gameSession';
+import { createBrowserStore } from './presentation/browserStore';
 import './presentation/styles/app.css';
 import { App } from './presentation/ui/App';
 
@@ -13,4 +14,7 @@ const initialLocale = resolveLocale(navigator.language);
 const devMode =
   import.meta.env.DEV || new URLSearchParams(window.location.search).get('dev') === '1';
 
-render(<App initialLocale={initialLocale} devMode={devMode} />, rootElement);
+// Playtest builds keep their own saves, so dev shortcuts never write over a real career.
+const store = createBrowserStore(devMode ? 'dev:' : '');
+
+render(<App initialLocale={initialLocale} devMode={devMode} store={store} />, rootElement);

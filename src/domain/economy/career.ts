@@ -128,8 +128,12 @@ export function canRequisition(
   offer: readonly BlueprintId[],
   id: BlueprintId,
 ): boolean {
+  const { price, requires } = BLUEPRINTS[id];
   return (
-    offer.includes(id) && !career.blueprints.includes(id) && career.balance >= BLUEPRINTS[id].price
+    offer.includes(id) &&
+    !career.blueprints.includes(id) &&
+    (requires === undefined || career.blueprints.includes(requires)) &&
+    career.balance >= price
   );
 }
 
