@@ -155,6 +155,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         <CuttingBoardCanvas
           tuber={shift.currentTuber}
           tuberRevision={tuberRevision}
+          tuberVisible={shift.phase === 'active'}
+          surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
           activeTool={shift.activeTool}
           hintText={hintText}
           disabled={deskBusy}
