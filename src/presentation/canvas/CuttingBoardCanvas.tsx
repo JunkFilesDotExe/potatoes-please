@@ -114,15 +114,16 @@ export function CuttingBoardCanvas({
     prevTuberIdentityRef.current = identity;
     dirtyBlitRef.current = true;
   }
-
-  useEffect(() => {
-    requestFrameRef.current?.();
-  }, [tuber, tuberRevision, tuberVisible, surface, activeTool, disabled]);
-
-  useEffect(() => {
+  // The lamp changes how the skin is painted, so the potato has to be blitted again.
+  const blittedLampRef = useRef(lampLit);
+  if (blittedLampRef.current !== lampLit) {
+    blittedLampRef.current = lampLit;
     dirtyBlitRef.current = true;
+  }
+
+  useEffect(() => {
     requestFrameRef.current?.();
-  }, [lampLit]);
+  }, [tuber, tuberRevision, tuberVisible, surface, lampLit, activeTool, disabled]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
