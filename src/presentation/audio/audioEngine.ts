@@ -1,6 +1,5 @@
 import type { AudioCueCommand, MusicTrackId, SfxId } from '../../application/audio/audioCues';
-
-type AudioFormatExt = 'ogg' | 'm4a';
+import type { AudioFormat } from '../../sw/precachePlan';
 
 interface WebAudioWindow {
   readonly AudioContext?: typeof AudioContext;
@@ -40,7 +39,7 @@ const MUSIC_DUCKED_GAIN = 0.18;
 const SFX_GAIN = 0.85;
 
 /** The encoding this browser plays: Vorbis where it can, AAC otherwise. */
-export function detectPreferredFormat(): AudioFormatExt {
+export function detectPreferredFormat(): AudioFormat {
   if (typeof document === 'undefined') {
     return 'ogg';
   }
@@ -49,7 +48,7 @@ export function detectPreferredFormat(): AudioFormatExt {
   return probe.canPlayType('audio/ogg; codecs="vorbis"') !== '' ? 'ogg' : 'm4a';
 }
 
-function resolveAssetUrl(clipName: string, ext: AudioFormatExt): string {
+function resolveAssetUrl(clipName: string, ext: AudioFormat): string {
   const base = import.meta.env.BASE_URL;
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   return `${normalizedBase}audio/${clipName}.${ext}`;
