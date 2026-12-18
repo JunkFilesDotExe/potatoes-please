@@ -26,13 +26,11 @@ const MUSIC_LOOP_END_SAMPLE: Readonly<Record<MusicTrackId, number>> = {
 const DRAFT_DROP_CLIP = 'track2_draft_drop';
 const DRAFT_DROP_END_SAMPLE = 529200;
 
-/** Clips the conscription transition needs at once, fetched after the first gesture. */
-const TRANSITION_CLIPS: readonly string[] = [
-  'door_knock',
-  'draft_slam',
-  DRAFT_DROP_CLIP,
-  'track2_ministry',
-];
+/** Lead time so a drop and the loop it hands off to are both scheduled in the future, never late. */
+const SCHEDULE_LEAD_S = 0.05;
+
+/** Short fade for a hard cut, so stopping mid-waveform doesn't click. */
+const HARD_CUT_FADE_S = 0.005;
 
 const MUSIC_GAIN = 0.42;
 const MUSIC_DUCKED_GAIN = 0.18;
@@ -43,10 +41,8 @@ function detectPreferredFormat(): AudioFormatExt {
     return 'ogg';
   }
   const probe = document.createElement('audio');
-  const canOgg =
-    probe.canPlayType('audio/ogg; codecs="vorbis"') !== '' ||
-    probe.canPlayType('audio/ogg; codecs="opus"') !== '';
-  return canOgg ? 'ogg' : 'm4a';
+  // The .ogg assets are Vorbis, so Opus support alone is not enough.
+  return probe.canPlayType('audio/ogg; codecs="vorbis"') !== '' ? 'ogg' : 'm4a';
 }
 
 function resolveAssetUrl(clipName: string, ext: AudioFormatExt): string {
@@ -65,7 +61,8 @@ export interface AudioEngine {
 
 /**
  * Web Audio playback engine with mobile gesture unlock, OGG/M4A selection, SFX throttling,
- * sample-accurate music loops, and the hard cut and drop handoff used by the conscription scene.
+ * sample-accurate music loops, a click-free hard cut, and a drop stem that hands off on the beat to
+ * the Ministry loop. The conscription scene that uses the last two is not wired yet.
  */
 export function createAudioEngine(): AudioEngine {
   const format = detectPreferredFormat();
@@ -76,7 +73,6 @@ export function createAudioEngine(): AudioEngine {
   let muted = false;
   let volume = 0.75;
   let disposed = false;
-  let musicSources: AudioBufferSourceNode[] = [];
   let activeMusicTrack: MusicTrackId | null = null;
   let musicGeneration = 0;
   const bufferPromises = new Map<string, Promise<AudioBuffer | null>>();
@@ -130,23 +126,43 @@ export function createAudioEngine(): AudioEngine {
       } catch {
         return null;
       }
-    })();
+    })().then((buffer) => {
+      if (buffer === null) {
+        // Forget the failure so a later request can retry.
+        bufferPromises.delete(clipName);
+      }
+      return buffer;
+    });
 
     bufferPromises.set(clipName, promise);
     return promise;
   };
 
+  interface MusicVoice {
+    readonly source: AudioBufferSourceNode;
+    readonly gain: GainNode;
+  }
+  let musicVoices: MusicVoice[] = [];
+
   const stopMusic = (): void => {
     musicGeneration += 1;
     activeMusicTrack = null;
-    for (const source of musicSources) {
+    const audioCtx = ctx;
+    for (const voice of musicVoices) {
       try {
-        source.stop();
+        if (audioCtx === null) {
+          voice.source.stop();
+        } else {
+          const now = audioCtx.currentTime;
+          voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+          voice.gain.gain.linearRampToValueAtTime(0, now + HARD_CUT_FADE_S);
+          voice.source.stop(now + HARD_CUT_FADE_S);
+        }
       } catch {
-        // Ignore a source that already ended.
+        // stop() throws only on a source that was never started; nothing to silence then.
       }
     }
-    musicSources = [];
+    musicVoices = [];
   };
 
   const createMusicSource = (buffer: AudioBuffer, loopTrack: MusicTrackId | null): AudioBufferSourceNode | null => {
@@ -154,14 +170,16 @@ export function createAudioEngine(): AudioEngine {
       return null;
     }
     const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
     source.buffer = buffer;
     if (loopTrack !== null) {
       source.loop = true;
       source.loopStart = 0;
       source.loopEnd = Math.min(buffer.duration, MUSIC_LOOP_END_SAMPLE[loopTrack] / MUSIC_SAMPLE_RATE);
     }
-    source.connect(musicGain);
-    musicSources.push(source);
+    source.connect(gain);
+    gain.connect(musicGain);
+    musicVoices.push({ source, gain });
     return source;
   };
 
@@ -174,7 +192,12 @@ export function createAudioEngine(): AudioEngine {
     const generation = musicGeneration;
 
     void loadBuffer(track).then((buffer) => {
-      if (disposed || buffer === null || generation !== musicGeneration) {
+      if (disposed || generation !== musicGeneration) {
+        return;
+      }
+      if (buffer === null) {
+        // Let a later request for the same track try again.
+        activeMusicTrack = null;
         return;
       }
       createMusicSource(buffer, track)?.start(0);
@@ -190,12 +213,23 @@ export function createAudioEngine(): AudioEngine {
     const generation = musicGeneration;
 
     void Promise.all([loadBuffer(DRAFT_DROP_CLIP), loadBuffer('track2_ministry')]).then(([drop, loop]) => {
-      if (disposed || ctx === null || drop === null || loop === null || generation !== musicGeneration) {
+      if (disposed || ctx === null || generation !== musicGeneration) {
         return;
       }
-      const dropStart = ctx.currentTime;
-      createMusicSource(drop, null)?.start(dropStart);
-      createMusicSource(loop, 'track2_ministry')?.start(dropStart + DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE);
+      if (loop === null) {
+        activeMusicTrack = null;
+        return;
+      }
+      const dropStart = ctx.currentTime + SCHEDULE_LEAD_S;
+      if (drop === null) {
+        // Without the stem, the Ministry day still gets its loop.
+        createMusicSource(loop, 'track2_ministry')?.start(dropStart);
+        return;
+      }
+      const dropDuration = DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE;
+      // Trim to the rendered length so encoder tail padding never plays over the loop.
+      createMusicSource(drop, null)?.start(dropStart, 0, dropDuration);
+      createMusicSource(loop, 'track2_ministry')?.start(dropStart + dropDuration);
     });
   };
 
@@ -245,9 +279,6 @@ export function createAudioEngine(): AudioEngine {
     }
     if (audioCtx.state === 'suspended') {
       void audioCtx.resume();
-    }
-    for (const clip of TRANSITION_CLIPS) {
-      void loadBuffer(clip);
     }
   };
 
