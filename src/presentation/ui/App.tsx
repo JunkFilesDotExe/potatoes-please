@@ -16,7 +16,7 @@ import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
-import { DevToolbar } from './DevToolbar';
+import { DevToolbar, type DeskActionOptions } from './DevToolbar';
 import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
@@ -51,19 +51,15 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     document.title = snapshot.text.appTitle;
   }, [snapshot.locale, snapshot.text.appTitle]);
 
-  const applyAction = (
-    outcome: SessionActionResult,
-    options: {
-      readonly bumpRevision?: boolean;
-      readonly resetOverlays?: boolean;
-    } = {},
-  ): void => {
+  const applyAction = (outcome: SessionActionResult, options: DeskActionOptions = {}): void => {
     setSnapshot(outcome.snapshot);
     if (options.bumpRevision ?? true) {
       setTuberRevision((prev) => prev + 1);
     }
-    if (options.resetOverlays) {
+    if (options.resetOverlays || options.clearCitation) {
       setCitationDismissed(false);
+    }
+    if (options.resetOverlays) {
       setMemoOpen(false);
       setDevOpen(false);
     }
@@ -97,8 +93,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       return;
     }
     const outcome = session.judgeTuber(zone);
-    applyAction(outcome);
-    setCitationDismissed(false);
+    applyAction(outcome, { clearCitation: true });
     const judgment = outcome.snapshot.shift.lastJudgment;
     stampAccepted(judgment?.passed === true ? text.passBanner(judgment.payDelta) : null);
   };
@@ -227,30 +222,13 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         {devMode ? (
           <DevToolbar
             open={devOpen}
+            session={session}
             activeDay={shift.dayNumber}
             activeVariety={shift.currentTuber.variety}
             onClose={() => {
               setDevOpen(false);
             }}
-            onJumpDay={(day) => {
-              applyAction(session.jumpToDay(day), { resetOverlays: true });
-            }}
-            onSpawnVariety={(variety) => {
-              applyAction(session.spawnVariety(variety));
-              setCitationDismissed(false);
-            }}
-            onStripSkin={() => {
-              applyAction(session.stripSkin());
-            }}
-            onCleanSpots={() => {
-              applyAction(session.cleanSpots());
-            }}
-            onFinishDay={() => {
-              applyAction(session.finishDay(), {
-                bumpRevision: false,
-                resetOverlays: true,
-              });
-            }}
+            onAction={applyAction}
           />
         ) : null}
 
