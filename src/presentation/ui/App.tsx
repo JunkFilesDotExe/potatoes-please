@@ -67,7 +67,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   };
 
   const { text, shift, tuberSummary } = snapshot;
-  const peelerUnlocked = shift.directive.unlockedTools.includes('bourgeois_peeler');
+  const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
   const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
   const counterQuip =
@@ -214,6 +214,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         <DirectiveMemoDrawer
           open={memoOpen}
           directive={shift.directive}
+          peelerUnlocked={peelerUnlocked}
+          kit={snapshot.career.blueprints}
           text={text}
           onClose={() => {
             setMemoOpen(false);
@@ -253,8 +255,19 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           />
         ) : (
           <DaySummaryModal
+            key={shift.dayNumber}
             shift={shift}
+            evening={snapshot.evening}
+            career={snapshot.career}
             text={text}
+            onRequisition={(blueprint) => {
+              const before = snapshot.career;
+              const next = session.requisition(blueprint);
+              if (next.career !== before) {
+                audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
+              }
+              setSnapshot(next);
+            }}
             onNextDay={() => {
               applyAction(session.startNextDay(), { resetOverlays: true });
             }}

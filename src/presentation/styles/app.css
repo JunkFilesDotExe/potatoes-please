@@ -632,6 +632,181 @@ body,
   padding: 10px 8px;
 }
 
+.ledger-balance {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed #a89270;
+}
+
+.ledger-balance dd {
+  color: var(--stamp-red);
+}
+
+/* The requisition desk: tonight's blueprints as cyanotype prints, white lines on Prussian blue. */
+.requisition-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.requisition-header {
+  display: grid;
+  gap: 3px;
+}
+
+.requisition-heading {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.requisition-heading:focus {
+  outline: none;
+}
+
+.requisition-lead,
+.requisition-balance {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--paper-muted);
+}
+
+.requisition-balance strong {
+  color: var(--paper-ink);
+}
+
+.blueprint-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blueprint-card {
+  --cyan-ink: #eef6ff;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #0f2c4a;
+  color: var(--cyan-ink);
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 12px),
+    linear-gradient(160deg, #24598f, #163d66);
+  box-shadow: inset 0 0 0 3px rgba(238, 246, 255, 0.12);
+  transition: opacity 160ms ease;
+}
+
+.blueprint-card.is-passed {
+  opacity: 0.55;
+}
+
+.blueprint-card.is-issued {
+  box-shadow:
+    inset 0 0 0 3px rgba(238, 246, 255, 0.12),
+    0 0 0 2px var(--stamp-red);
+}
+
+.blueprint-art {
+  width: 64px;
+  height: 64px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.blueprint-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.blueprint-name {
+  margin: 0;
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+}
+
+.blueprint-effect,
+.blueprint-flavor {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+.blueprint-flavor {
+  font-style: italic;
+  color: rgba(238, 246, 255, 0.72);
+}
+
+.blueprint-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.blueprint-price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.blueprint-requisition {
+  appearance: none;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1.5px solid var(--cyan-ink);
+  background: transparent;
+  color: var(--cyan-ink);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.blueprint-requisition:hover:not(:disabled) {
+  background: rgba(238, 246, 255, 0.14);
+}
+
+.blueprint-requisition:focus-visible {
+  outline: 2px solid #f2c86b;
+  outline-offset: 2px;
+}
+
+.blueprint-requisition:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.blueprint-issued {
+  padding: 2px 8px;
+  border: 2px solid #f0b3aa;
+  border-radius: 3px;
+  color: #f0b3aa;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  transform: rotate(-4deg);
+}
+
+.requisition-next {
+  width: 100%;
+}
+
+.memo-drawer-list + .memo-drawer-subheading {
+  margin-top: 10px;
+}
+
 /* The pot and the reject chute, built as objects on the desk's front edge. */
 .drop-zones {
   display: grid;

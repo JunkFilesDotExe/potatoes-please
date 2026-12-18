@@ -1,9 +1,13 @@
 import type { LocalizedText } from '../../application/i18n/messages';
+import type { BlueprintId } from '../../domain/economy/blueprints';
 import type { DirectiveSet } from '../../domain/rules/directives';
 
 interface DirectiveMemoDrawerProps {
   readonly open: boolean;
   readonly directive: DirectiveSet;
+  readonly peelerUnlocked: boolean;
+  /** Blueprints the player has requisitioned, listed as their kit. */
+  readonly kit: readonly BlueprintId[];
   readonly text: LocalizedText;
   readonly onClose: () => void;
 }
@@ -14,6 +18,8 @@ interface DirectiveMemoDrawerProps {
 export function DirectiveMemoDrawer({
   open,
   directive,
+  peelerUnlocked,
+  kit,
   text,
   onClose,
 }: DirectiveMemoDrawerProps) {
@@ -25,7 +31,6 @@ export function DirectiveMemoDrawer({
   const maxDirtPct = Math.round(directive.maxDirtRemainingRatio * 100);
   const maxWastePct =
     directive.maxFleshWasteRatio === null ? null : Math.round(directive.maxFleshWasteRatio * 100);
-  const peelerUnlocked = directive.unlockedTools.includes('bourgeois_peeler');
 
   return (
     <aside class="memo-drawer" data-testid="memo-drawer" aria-label={text.memoHeading}>
@@ -58,6 +63,17 @@ export function DirectiveMemoDrawer({
         <li>{text.ruleWasteLimit(maxWastePct)}</li>
         <li>{text.ruleToolHint(peelerUnlocked)}</li>
       </ul>
+
+      {kit.length > 0 ? (
+        <>
+          <h3 class="memo-drawer-subheading">{text.evening.kitHeading}</h3>
+          <ul class="memo-drawer-list" data-testid="memo-kit">
+            {kit.map((id) => (
+              <li key={id}>{text.blueprints[id].name}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </aside>
   );
 }
