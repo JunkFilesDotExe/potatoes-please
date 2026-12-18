@@ -21,9 +21,13 @@ export interface DirectiveSet {
   readonly payPerCleanTuber: number;
   readonly penaltyPerCitation: number;
   readonly contrabandPenalty: number;
+  /** Length of a line shift on the wall clock, or null when the day runs until the quota is met. */
+  readonly shiftSeconds: number | null;
 }
 
-const DAY_ONE_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
+type DirectiveTemplate = Omit<DirectiveSet, 'dayNumber' | 'quotaTarget' | 'shiftSeconds'>;
+
+const DAY_ONE_DIRECTIVE: DirectiveTemplate = {
   inspector: 'babushka',
   code: 'clean_skin',
   unlockedTools: ['paring_knife'],
@@ -39,7 +43,7 @@ const DAY_ONE_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
   contrabandPenalty: 10,
 };
 
-const DAY_TWO_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
+const DAY_TWO_DIRECTIVE: DirectiveTemplate = {
   inspector: 'ministry',
   code: 'buried_eyes',
   unlockedTools: ['paring_knife'],
@@ -55,7 +59,7 @@ const DAY_TWO_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
   contrabandPenalty: 14,
 };
 
-const DAY_THREE_PLUS_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> = {
+const DAY_THREE_PLUS_DIRECTIVE: DirectiveTemplate = {
   inspector: 'ministry',
   code: 'strict_audit',
   unlockedTools: ['paring_knife'],
@@ -74,6 +78,11 @@ const DAY_THREE_PLUS_DIRECTIVE: Omit<DirectiveSet, 'dayNumber' | 'quotaTarget'> 
 /** Babushka's kitchen is a short warm-up: three potatoes, then the knock at the door. */
 const DAY_ONE_QUOTA = 3;
 
+/** From this day on the Ministry runs the canteen as a line shift against the clock. */
+export const LINE_SHIFT_FIRST_DAY = 6;
+/** A line shift lasts this many seconds of real time: eight hours on the canteen clock. */
+export const LINE_SHIFT_SECONDS = 360;
+
 function quotaForDay(dayNumber: number): number {
   return dayNumber === 1 ? DAY_ONE_QUOTA : 6 + (dayNumber - 1) * 4;
 }
@@ -84,14 +93,16 @@ function quotaForDay(dayNumber: number): number {
 export function getDayDirective(dayNumber: number): DirectiveSet {
   const normalizedDay = Math.max(1, Math.floor(dayNumber));
   const quotaTarget = quotaForDay(normalizedDay);
+  const shiftSeconds = normalizedDay >= LINE_SHIFT_FIRST_DAY ? LINE_SHIFT_SECONDS : null;
+  const base = { dayNumber: normalizedDay, quotaTarget, shiftSeconds };
 
   if (normalizedDay === 1) {
-    return { dayNumber: normalizedDay, quotaTarget, ...DAY_ONE_DIRECTIVE };
+    return { ...base, ...DAY_ONE_DIRECTIVE };
   }
   if (normalizedDay === 2) {
-    return { dayNumber: normalizedDay, quotaTarget, ...DAY_TWO_DIRECTIVE };
+    return { ...base, ...DAY_TWO_DIRECTIVE };
   }
-  return { dayNumber: normalizedDay, quotaTarget, ...DAY_THREE_PLUS_DIRECTIVE };
+  return { ...base, ...DAY_THREE_PLUS_DIRECTIVE };
 }
 
 /**
