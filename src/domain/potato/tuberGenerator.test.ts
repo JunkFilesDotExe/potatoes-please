@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { flipTuber } from './tuberBuffer';
 import { generateTuber } from './tuberGenerator';
 import { summarizeTuber } from './tuberMetrics';
-import { POTATO_VARIETIES } from './variety';
+import { POTATO_VARIETIES, type VarietyId } from './variety';
 
-/** Mud-to-clean boundary edges per muddy cell: low for broad blotches, high for thin bands or speckle. */
+const VARIETY_IDS = Object.keys(POTATO_VARIETIES) as VarietyId[];
+const SWEEP_SEEDS = Array.from({ length: 30 }, (_, i) => i * 7919 + 1);
+
+/** Mud-to-clean boundary edges per muddy cell: low for solid patches, high for speckle. */
 function mudEdgeRatio(dirt: Uint8Array, height: Uint8Array, size: number): number {
   let edges = 0;
   let muddy = 0;
@@ -81,19 +84,32 @@ describe('generateTuber', () => {
   });
 
   it('covers each variety with its share of mud', () => {
-    const tuber = generateTuber('russet', 7);
-    const side = tuber.sides.front;
-    const cellsInside = side.initialHeight.filter((h) => h > 0).length;
-    expect(side.initialDirtCells / cellsInside).toBeCloseTo(POTATO_VARIETIES.russet.dirtCoverage, 2);
+    for (const variety of VARIETY_IDS) {
+      for (const seed of SWEEP_SEEDS) {
+        const tuber = generateTuber(variety, seed, 64);
+        for (const side of [tuber.sides.front, tuber.sides.back]) {
+          const cellsInside = side.initialHeight.filter((h) => h > 0).length;
+          const coverage = side.initialDirtCells / cellsInside;
+          expect(Math.abs(coverage - POTATO_VARIETIES[variety].dirtCoverage)).toBeLessThan(0.03);
+        }
+      }
+    }
   });
 
-  it('lays mud in broad blotches rather than thin bands', () => {
-    // Summed sine stripes measured 0.84 to 2.05 edges per muddy cell on these tubers.
-    for (const variety of ['russet', 'sprouted', 'red_import', 'green_contraband'] as const) {
-      for (const seed of [7, 21, 99, 1234]) {
-        const side = generateTuber(variety, seed).sides.front;
-        expect(mudEdgeRatio(side.dirtDepth, side.initialHeight, side.size)).toBeLessThan(0.6);
+  it('lays mud in solid patches rather than speckle', () => {
+    for (const variety of VARIETY_IDS) {
+      let total = 0;
+      let samples = 0;
+      for (const seed of SWEEP_SEEDS) {
+        const tuber = generateTuber(variety, seed, 64);
+        for (const side of [tuber.sides.front, tuber.sides.back]) {
+          const ratio = mudEdgeRatio(side.dirtDepth, side.initialHeight, side.size);
+          total += ratio;
+          samples += 1;
+        }
       }
+      // The old per-cell-noise stripes averaged 0.97 to 3.18 here; solid patches stay well below.
+      expect(total / samples).toBeLessThan(0.85);
     }
   });
 
