@@ -26,6 +26,9 @@ export const BASE_LOADOUT: ShiftLoadout = {
 const STATION_BLUEPRINTS: readonly (readonly [BlueprintId, StationKind])[] = [
   ['soaking_tub', 'washer'],
   ['peeler_drum', 'drum'],
+  ['recirculator', 'recirculator'],
+  ['eye_corer', 'corer'],
+  ['optical_filter', 'filter'],
 ];
 
 /**

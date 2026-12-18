@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLUEPRINTS } from './blueprints';
+import { BLUEPRINTS, type BlueprintId } from './blueprints';
 import {
   BUNK_UPKEEP,
   canRequisition,
@@ -120,6 +120,23 @@ describe('requisition desk', () => {
     expect(ledger.machineUpkeep).toBe(6 + 18);
   });
 
+  it('offers line machines from their evenings, and a recirculator only to a drum owner', () => {
+    const offered = (day: number, blueprints: readonly BlueprintId[] = []): Set<string> => {
+      const seen = new Set<string>();
+      for (let seed = 0; seed < 60; seed += 1) {
+        draftBlueprints(seed, day, { balance: 0, blueprints }).forEach((id) => seen.add(id));
+      }
+      return seen;
+    };
+    expect(offered(4).has('eye_corer')).toBe(false);
+    expect(offered(5).has('eye_corer')).toBe(true);
+    expect(offered(5).has('optical_filter')).toBe(false);
+    expect(offered(6).has('optical_filter')).toBe(true);
+    expect(offered(9).has('recirculator')).toBe(false);
+    expect(offered(6, ['peeler_drum']).has('recirculator')).toBe(false);
+    expect(offered(7, ['peeler_drum']).has('recirculator')).toBe(true);
+  });
+
   it('never offers what the player owns', () => {
     const career = { balance: 500, blueprints: ['bourgeois_peeler' as const] };
     for (const day of [2, 3, 4]) {
@@ -151,6 +168,9 @@ describe('requisition desk', () => {
     });
     expect(createLoadout(['peeler_drum', 'soaking_tub'])).toMatchObject({
       stations: ['washer', 'drum'],
+    });
+    expect(createLoadout(['optical_filter', 'recirculator', 'eye_corer'])).toMatchObject({
+      stations: ['recirculator', 'corer', 'filter'],
     });
   });
 });

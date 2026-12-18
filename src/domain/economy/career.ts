@@ -96,8 +96,13 @@ export function draftBlueprints(
   if (isConscriptionAfter(dayNumber)) {
     return [];
   }
+  const owns = (id: BlueprintId | undefined): boolean =>
+    id === undefined || career.blueprints.includes(id);
   const eligible = BLUEPRINT_IDS.filter(
-    (id) => !career.blueprints.includes(id) && BLUEPRINTS[id].firstEvening <= dayNumber,
+    (id) =>
+      !career.blueprints.includes(id) &&
+      BLUEPRINTS[id].firstEvening <= dayNumber &&
+      owns(BLUEPRINTS[id].requires),
   );
   const rng = createSeededRng(seed + dayNumber * 7919);
   const shuffled = [...eligible];

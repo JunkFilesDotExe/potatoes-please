@@ -135,6 +135,21 @@ export const EN_MESSAGES: LocalizedText = {
       effect: 'Grinds most of the skin off, and a little flesh. Eyes and bruises are left for the knife.',
       flavor: 'Converted from a cement mixer. Best not to ask whose.',
     },
+    eye_corer: {
+      name: 'Eye Corer',
+      effect: 'Punches out every eye and bruise it can see. Now and then it misses one.',
+      flavor: 'A hole punch from the Records Office, sharpened against regulations.',
+    },
+    optical_filter: {
+      name: 'Optical Filter',
+      effect: 'Sends clean potatoes straight to the pot and green ones to the chute. The rest come to you.',
+      flavor: 'A photocell and a flap. It has never been wrong, according to its own report.',
+    },
+    recirculator: {
+      name: 'Recirculator',
+      effect: 'Sends a potato back through the drum until the skin is gone, three times at most.',
+      flavor: 'A gutter, a fan belt and a sign that says DO NOT REACH IN.',
+    },
   },
   flipButton: 'Flip',
   potButton: 'To Pot',
