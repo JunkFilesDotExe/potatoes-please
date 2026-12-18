@@ -129,7 +129,9 @@ describe('a kept career', () => {
 
     session.toggleLocale();
     session.toggleMute();
+    store.kept.delete(SETTINGS_KEY);
     session.setVolume(0.3);
+    expect(store.kept.has(SETTINGS_KEY)).toBe(false);
     session.keepVolume();
     expect(store.kept.has(SETTINGS_KEY)).toBe(true);
 
