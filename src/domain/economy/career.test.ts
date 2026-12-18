@@ -137,6 +137,14 @@ describe('requisition desk', () => {
     expect(offered(7, ['peeler_drum']).has('recirculator')).toBe(true);
   });
 
+  it('never sells a recirculator to a player without a drum, even if it is on the table', () => {
+    const offer: readonly BlueprintId[] = ['recirculator'];
+    expect(canRequisition({ balance: 500, blueprints: [] }, offer, 'recirculator')).toBe(false);
+    expect(
+      canRequisition({ balance: 500, blueprints: ['peeler_drum'] }, offer, 'recirculator'),
+    ).toBe(true);
+  });
+
   it('never offers what the player owns', () => {
     const career = { balance: 500, blueprints: ['bourgeois_peeler' as const] };
     for (const day of [2, 3, 4]) {
