@@ -130,6 +130,7 @@ describe('a kept career', () => {
     session.toggleLocale();
     session.toggleMute();
     session.setVolume(0.3);
+    session.keepVolume();
     expect(store.kept.has(SETTINGS_KEY)).toBe(true);
 
     const reloaded = createGameSession('en', 5, store).getSnapshot();

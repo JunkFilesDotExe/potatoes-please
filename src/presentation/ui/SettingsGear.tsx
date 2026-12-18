@@ -155,6 +155,7 @@ export function SettingsGear({
                 onUnlockAudio();
                 onSettings(session.setVolume(Number(event.currentTarget.value) / 100));
               }}
+              onChange={session.keepVolume}
             />
             <span class="volume-pct" data-testid="volume-pct">
               {volumePct}%

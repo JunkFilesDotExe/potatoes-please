@@ -73,7 +73,9 @@ export interface GameSession {
   getSnapshot: () => GameSnapshot;
   toggleLocale: () => GameSnapshot;
   toggleMute: () => GameSnapshot;
+  /** Moves the volume live; `keepVolume` remembers it once the slider is let go. */
   setVolume: (volume: number) => GameSnapshot;
+  keepVolume: () => void;
   applyStroke: (
     fromX: number,
     fromY: number,
@@ -244,9 +246,9 @@ export function createGameSession(
     },
     setVolume: (nextVolume: number) => {
       volume = Math.max(0, Math.min(1, nextVolume));
-      saveSettings();
       return getSnapshot();
     },
+    keepVolume: saveSettings,
     applyStroke: (fromX, fromY, toX, toY, speedNormalized, dragId) =>
       advance(
         applyBoardStroke(shift, {
