@@ -164,7 +164,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       <LineStrip
         text={text}
         shift={shift}
-        disabled={memoOpen || devOpen || carrying || shift.phase !== 'active'}
+        disabled={memoOpen || devOpen || carrying || shift.phase !== 'active' || jamKind !== null}
         onOpenJam={setJamNode}
       />
 
