@@ -2,8 +2,8 @@ import { useRef } from 'preact/hooks';
 import type { LocalizedText } from '../../application/i18n/messages';
 import type { BlueprintId } from '../../domain/economy/blueprints';
 import type { ShiftState } from '../../domain/engine/shiftEngine';
-import { deskQueue, type StationRuntime } from '../../domain/factory/lineSim';
-import { STATION_SECONDS, type StationKind } from '../../domain/factory/productionLine';
+import { deskQueue, workSeconds, type StationRuntime } from '../../domain/factory/lineSim';
+import type { StationKind } from '../../domain/factory/productionLine';
 import type { TuberJudgment } from '../../domain/rules/grading';
 import { BlueprintArt } from './BlueprintArt';
 
@@ -115,7 +115,9 @@ export function LineStrip({ text, shift, disabled, onOpenJam }: LineStripProps) 
           const blueprint = STATION_BLUEPRINT[node.kind];
           const name = text.blueprints[blueprint].name;
           const progress =
-            state === 'working' ? 1 - runtime.remaining / STATION_SECONDS[node.kind] : 0;
+            state === 'working' && runtime.item !== null
+              ? 1 - runtime.remaining / workSeconds(node.kind, runtime.item)
+              : 0;
           const body = (
             <>
               <BlueprintArt id={blueprint} />

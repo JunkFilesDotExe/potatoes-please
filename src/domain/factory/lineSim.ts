@@ -112,7 +112,8 @@ function finishWork(kind: StationKind, item: LineItem, ctx: LineContext): LineIt
   }
 }
 
-function workSeconds(kind: StationKind, item: LineItem): number {
+/** How long a machine works on this potato: a looped drum pass is the short one. */
+export function workSeconds(kind: StationKind, item: LineItem): number {
   return kind === 'drum' && item.drumPasses > 0 ? DRUM_LOOP_SECONDS : STATION_SECONDS[kind];
 }
 
