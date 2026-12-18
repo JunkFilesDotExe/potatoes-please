@@ -1,12 +1,6 @@
 import type { GameSession, SessionActionResult } from '../../application/session/gameSession';
 import type { VarietyId } from '../../domain/potato/variety';
-
-/** How the desk should react to a session action besides taking its snapshot. */
-export interface DeskActionOptions {
-  readonly bumpRevision?: boolean;
-  readonly resetOverlays?: boolean;
-  readonly clearCitation?: boolean;
-}
+import type { DeskActionOptions } from './deskAction';
 
 interface DevToolbarProps {
   readonly open: boolean;

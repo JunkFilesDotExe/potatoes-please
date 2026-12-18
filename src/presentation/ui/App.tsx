@@ -16,7 +16,8 @@ import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
-import { DevToolbar, type DeskActionOptions } from './DevToolbar';
+import { focusInEveningOverlay, type DeskActionOptions } from './deskAction';
+import { DevToolbar } from './DevToolbar';
 import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
@@ -62,6 +63,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     if (options.resetOverlays) {
       setMemoOpen(false);
       setDevOpen(false);
+    }
+    if (options.refocusDesk) {
+      headingRef.current?.focus({ preventScroll: true });
     }
     audio.emit(outcome.events);
   };
@@ -246,11 +250,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             }}
             onStageChange={setConscriptionStage}
             onReport={(hadFocus) => {
-              applyAction(session.startNextDay(), { resetOverlays: true });
-              if (hadFocus) {
-                // The focused stamp leaves with the scene; land keyboard users at the top of the desk.
-                headingRef.current?.focus({ preventScroll: true });
-              }
+              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk: hadFocus });
             }}
           />
         ) : (
@@ -268,10 +268,12 @@ export function App({ initialLocale, devMode = false }: AppProps) {
               applyAction(outcome, { bumpRevision: false });
             }}
             onNextDay={() => {
-              applyAction(session.startNextDay(), { resetOverlays: true });
+              const refocusDesk = focusInEveningOverlay();
+              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk });
             }}
             onRestart={() => {
-              applyAction(session.restartShiftOne(), { resetOverlays: true });
+              const refocusDesk = focusInEveningOverlay();
+              applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk });
             }}
           />
         )}

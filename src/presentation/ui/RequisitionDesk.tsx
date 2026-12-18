@@ -33,11 +33,11 @@ export function RequisitionDesk({
   // The button that brought the player here is gone, so land focus on the desk itself; once a
   // card is issued its button goes too, so hand focus on to starting the next day.
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
+    headingRef.current?.focus();
   }, []);
   useEffect(() => {
     if (requisitioned !== null) {
-      nextRef.current?.focus({ preventScroll: true });
+      nextRef.current?.focus();
     }
   }, [requisitioned]);
 

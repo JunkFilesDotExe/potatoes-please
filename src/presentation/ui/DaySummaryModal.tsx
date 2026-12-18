@@ -52,8 +52,9 @@ export function DaySummaryModal({
   const { ledger, offer } = evening;
 
   if (atDesk) {
+    // Its own key, so the desk opens at the top rather than wherever the ledger was scrolled.
     return (
-      <section class="day-complete-overlay" data-testid="day-summary">
+      <section class="day-complete-overlay" data-testid="day-summary" key="desk">
         <div class="summary-card">
           <RequisitionDesk
             text={text}
@@ -91,7 +92,7 @@ export function DaySummaryModal({
   const inDebt = ledger.balanceAfter < 0;
 
   return (
-    <section class="day-complete-overlay" data-testid="day-summary">
+    <section class="day-complete-overlay" data-testid="day-summary" key="ledger">
       <div class="summary-card">
         <div class="summary-header">
           <InspectorPortrait
