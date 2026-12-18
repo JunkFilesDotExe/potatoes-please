@@ -15,7 +15,14 @@ export interface BoardStrokeSample {
 
 export interface BoardPointerCallbacks {
   readonly isInputBlocked: () => boolean;
+  /** Whether a press held still on the tuber may pick it up to carry it off the board. */
+  readonly canCarry: () => boolean;
   readonly onStrokeSegment: (sample: BoardStrokeSample) => void;
+  /** Called with viewport (client) coordinates once a held press picks the tuber up. */
+  readonly onCarryStart: (clientX: number, clientY: number) => void;
+  readonly onCarryMove: (clientX: number, clientY: number) => void;
+  /** `null` coordinates mean the carry was cancelled rather than released. */
+  readonly onCarryEnd: (clientX: number | null, clientY: number | null) => void;
   readonly onCursorMove: (
     localX: number,
     localY: number,
@@ -25,9 +32,22 @@ export interface BoardPointerCallbacks {
   ) => void;
 }
 
+/** How long a press must stay still on the tuber before it picks the tuber up. */
+const CARRY_HOLD_MS = 420;
+/** Movement that turns a fresh press into a peeling stroke instead of a pick-up. */
+const STROKE_START_PX = 6;
+
+type PressMode = 'pending' | 'stroking' | 'carrying';
+
 interface ActivePointer {
   readonly pointerId: number;
   readonly dragId: number;
+  readonly startLocalX: number;
+  readonly startLocalY: number;
+  mode: PressMode;
+  holdTimer: number | null;
+  lastClientX: number;
+  lastClientY: number;
   lastLocalX: number;
   lastLocalY: number;
   lastTimeMs: number;
@@ -48,6 +68,10 @@ function isSegmentNearTuber(
 
 /**
  * Attaches touch-safe Pointer Events with coalesced sampling and capture recovery.
+ *
+ * A press starts out pending: moving it peels (the press point is scraped first, so a short swipe
+ * still bites where it began), releasing it in place scrapes once like a tap, and holding it still on
+ * the tuber picks the tuber up so it can be carried to the pot or the reject chute.
  */
 export function attachBoardPointerAdapter(
   canvas: HTMLCanvasElement,
@@ -64,12 +88,50 @@ export function attachBoardPointerAdapter(
     };
   };
 
-  const releasePointer = (pointerId: number): void => {
+  const tapStrokeAt = (pointer: ActivePointer, localX: number, localY: number): void => {
+    const rect = canvas.getBoundingClientRect();
+    const viewport = computeTuberViewport(rect.width, rect.height);
+    const norm = canvasPointToTuberNormalized(viewport, localX, localY);
+    if (isSegmentNearTuber(norm, norm)) {
+      callbacks.onStrokeSegment({
+        fromX: norm.x,
+        fromY: norm.y,
+        toX: norm.x,
+        toY: norm.y,
+        localX,
+        localY,
+        dirX: 1,
+        dirY: 0,
+        speedNormalized: 0.12,
+        dragId: pointer.dragId,
+      });
+    }
+  };
+
+  const clearHoldTimer = (pointer: ActivePointer): void => {
+    if (pointer.holdTimer !== null) {
+      window.clearTimeout(pointer.holdTimer);
+      pointer.holdTimer = null;
+    }
+  };
+
+  const releasePointer = (pointerId: number, cancelled = false): void => {
     if (active === null || active.pointerId !== pointerId) {
       return;
     }
-    const { lastLocalX, lastLocalY, lastAngleRad } = active;
+    const pointer = active;
+    const { lastLocalX, lastLocalY, lastAngleRad } = pointer;
     active = null;
+    clearHoldTimer(pointer);
+    if (pointer.mode === 'pending' && !cancelled) {
+      tapStrokeAt(pointer, pointer.startLocalX, pointer.startLocalY);
+    } else if (pointer.mode === 'carrying') {
+      if (cancelled) {
+        callbacks.onCarryEnd(null, null);
+      } else {
+        callbacks.onCarryEnd(pointer.lastClientX, pointer.lastClientY);
+      }
+    }
     if (canvas.hasPointerCapture(pointerId)) {
       canvas.releasePointerCapture(pointerId);
     }
@@ -83,37 +145,42 @@ export function attachBoardPointerAdapter(
     const local = toLocal(event);
     const dragId = nextDragId;
     nextDragId += 1;
-    active = {
+    const pointer: ActivePointer = {
       pointerId: event.pointerId,
       dragId,
+      startLocalX: local.x,
+      startLocalY: local.y,
+      mode: 'pending',
+      holdTimer: null,
+      lastClientX: event.clientX,
+      lastClientY: event.clientY,
       lastLocalX: local.x,
       lastLocalY: local.y,
       lastTimeMs: event.timeStamp,
       lastAngleRad: 0,
     };
+    active = pointer;
     try {
       canvas.setPointerCapture(event.pointerId);
     } catch {
       // Synthetic or transient pointers may reject capture while remaining draggable.
     }
+    callbacks.onCursorMove(local.x, local.y, 0, true, true);
 
     const rect = canvas.getBoundingClientRect();
     const viewport = computeTuberViewport(rect.width, rect.height);
     const norm = canvasPointToTuberNormalized(viewport, local.x, local.y);
-    callbacks.onCursorMove(local.x, local.y, 0, true, true);
-    if (isSegmentNearTuber(norm, norm)) {
-      callbacks.onStrokeSegment({
-        fromX: norm.x,
-        fromY: norm.y,
-        toX: norm.x,
-        toY: norm.y,
-        localX: local.x,
-        localY: local.y,
-        dirX: 1,
-        dirY: 0,
-        speedNormalized: 0.12,
-        dragId,
-      });
+    const onTuber = norm.x >= 0 && norm.x <= 1 && norm.y >= 0 && norm.y <= 1;
+    if (onTuber && callbacks.canCarry()) {
+      pointer.holdTimer = window.setTimeout(() => {
+        pointer.holdTimer = null;
+        if (active !== pointer || pointer.mode !== 'pending' || !callbacks.canCarry()) {
+          return;
+        }
+        pointer.mode = 'carrying';
+        callbacks.onCursorMove(pointer.lastLocalX, pointer.lastLocalY, 0, false, false);
+        callbacks.onCarryStart(pointer.lastClientX, pointer.lastClientY);
+      }, CARRY_HOLD_MS);
     }
   };
 
@@ -132,6 +199,25 @@ export function attachBoardPointerAdapter(
     if (event.pointerType === 'mouse' && event.buttons === 0) {
       releasePointer(event.pointerId);
       return;
+    }
+
+    active.lastClientX = event.clientX;
+    active.lastClientY = event.clientY;
+
+    if (active.mode === 'carrying') {
+      callbacks.onCarryMove(event.clientX, event.clientY);
+      return;
+    }
+
+    if (active.mode === 'pending') {
+      const start = toLocal(event);
+      const moved = Math.hypot(start.x - active.startLocalX, start.y - active.startLocalY);
+      if (moved < STROKE_START_PX) {
+        return;
+      }
+      clearHoldTimer(active);
+      active.mode = 'stroking';
+      tapStrokeAt(active, active.startLocalX, active.startLocalY);
     }
 
     const coalesced =
@@ -183,7 +269,15 @@ export function attachBoardPointerAdapter(
   };
 
   const handlePointerUp = (event: PointerEvent): void => {
+    if (active !== null && active.pointerId === event.pointerId) {
+      active.lastClientX = event.clientX;
+      active.lastClientY = event.clientY;
+    }
     releasePointer(event.pointerId);
+  };
+
+  const handlePointerCancel = (event: PointerEvent): void => {
+    releasePointer(event.pointerId, true);
   };
 
   const handleLostPointerCapture = (event: PointerEvent): void => {
@@ -204,14 +298,17 @@ export function attachBoardPointerAdapter(
   canvas.addEventListener('pointerleave', handlePointerLeave);
   canvas.addEventListener('lostpointercapture', handleLostPointerCapture);
   window.addEventListener('pointerup', handlePointerUp);
-  window.addEventListener('pointercancel', handlePointerUp);
+  window.addEventListener('pointercancel', handlePointerCancel);
 
   return () => {
+    if (active !== null) {
+      clearHoldTimer(active);
+    }
     canvas.removeEventListener('pointerdown', handlePointerDown);
     canvas.removeEventListener('pointermove', handlePointerMove);
     canvas.removeEventListener('pointerleave', handlePointerLeave);
     canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
     window.removeEventListener('pointerup', handlePointerUp);
-    window.removeEventListener('pointercancel', handlePointerUp);
+    window.removeEventListener('pointercancel', handlePointerCancel);
   };
 }

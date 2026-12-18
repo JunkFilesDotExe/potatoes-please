@@ -9,16 +9,31 @@ import {
   type ToolCursorState,
 } from './boardEffects';
 import { renderCuttingBoardScene } from './boardRenderer';
+import { computeTuberViewport } from './boardViewport';
 import { createHeightfieldBlitter } from './heightfieldBlitter';
+
+export type DropZoneId = 'pot' | 'chute';
 
 interface CuttingBoardCanvasProps {
   readonly tuber: TuberState;
   readonly tuberRevision: number;
   readonly activeTool: ToolId;
-  readonly sideLabel: string;
-  readonly hintText: string;
+  readonly hintText: string | null;
   readonly disabled: boolean;
   readonly onStrokeSegment: (sample: BoardStrokeSample) => StrokeResult | null;
+  /** Reports the drop zone under a carried tuber, so the zone can light up. */
+  readonly onCarryHover: (zone: DropZoneId | null) => void;
+  /** A carried tuber released over a drop zone; released anywhere else it returns to the board. */
+  readonly onCarryDrop: (zone: DropZoneId) => void;
+}
+
+/** Share of the on-board tuber size that a carried tuber is drawn at, as if lifted towards you. */
+const CARRY_SCALE = 0.62;
+
+function dropZoneAt(clientX: number, clientY: number): DropZoneId | null {
+  const zone = document.elementFromPoint(clientX, clientY)?.closest('[data-drop-zone]');
+  const id = zone?.getAttribute('data-drop-zone');
+  return id === 'pot' || id === 'chute' ? id : null;
 }
 
 interface FlipAnimation {
@@ -32,12 +47,15 @@ export function CuttingBoardCanvas({
   tuber,
   tuberRevision,
   activeTool,
-  sideLabel,
   hintText,
   disabled,
   onStrokeSegment,
+  onCarryHover,
+  onCarryDrop,
 }: CuttingBoardCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const carryCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const carryingRef = useRef(false);
   const particlesRef = useRef<PeelParticle[]>([]);
   const cursorRef = useRef<ToolCursorState>({
     visible: false,
@@ -53,8 +71,24 @@ export function CuttingBoardCanvas({
     revision: tuberRevision,
   });
 
-  const latestPropsRef = useRef({ tuber, tuberRevision, activeTool, disabled, onStrokeSegment });
-  latestPropsRef.current = { tuber, tuberRevision, activeTool, disabled, onStrokeSegment };
+  const latestPropsRef = useRef({
+    tuber,
+    tuberRevision,
+    activeTool,
+    disabled,
+    onStrokeSegment,
+    onCarryHover,
+    onCarryDrop,
+  });
+  latestPropsRef.current = {
+    tuber,
+    tuberRevision,
+    activeTool,
+    disabled,
+    onStrokeSegment,
+    onCarryHover,
+    onCarryDrop,
+  };
 
   const dirtyBlitRef = useRef(true);
   const requestFrameRef = useRef<(() => void) | null>(null);
@@ -161,6 +195,7 @@ export function CuttingBoardCanvas({
         tuberCanvas: cachedTuberCanvas,
         activeTool: currentTool,
         flipScaleX,
+        showTuber: !carryingRef.current,
         particles: particlesRef.current,
         cursor: cursorRef.current,
       });
@@ -193,8 +228,56 @@ export function CuttingBoardCanvas({
     observer.observe(canvas);
     syncSize();
 
+    const moveCarried = (clientX: number, clientY: number): void => {
+      const ghost = carryCanvasRef.current;
+      if (ghost !== null) {
+        ghost.style.transform = `translate(${String(clientX)}px, ${String(clientY)}px) translate(-50%, -50%)`;
+      }
+    };
+
+    const endCarry = (): void => {
+      carryingRef.current = false;
+      const ghost = carryCanvasRef.current;
+      if (ghost !== null) {
+        ghost.hidden = true;
+      }
+      latestPropsRef.current.onCarryHover(null);
+      scheduleFrame();
+    };
+
     const detachPointer = attachBoardPointerAdapter(canvas, {
       isInputBlocked: () => latestPropsRef.current.disabled || flipAnimRef.current !== null,
+      canCarry: () => !latestPropsRef.current.disabled && flipAnimRef.current === null,
+      onCarryStart: (clientX, clientY) => {
+        const ghost = carryCanvasRef.current;
+        const ghostCtx = ghost?.getContext('2d') ?? null;
+        if (ghost === null || ghostCtx === null || cachedTuberCanvas === null) {
+          return;
+        }
+        const size = computeTuberViewport(cssWidth, cssHeight).tuberSizePx * CARRY_SCALE;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ghost.width = Math.round(size * dpr);
+        ghost.height = Math.round(size * dpr);
+        ghost.style.width = `${String(size)}px`;
+        ghost.style.height = `${String(size)}px`;
+        ghostCtx.clearRect(0, 0, ghost.width, ghost.height);
+        ghostCtx.drawImage(cachedTuberCanvas, 0, 0, ghost.width, ghost.height);
+        moveCarried(clientX, clientY);
+        ghost.hidden = false;
+        carryingRef.current = true;
+        scheduleFrame();
+      },
+      onCarryMove: (clientX, clientY) => {
+        moveCarried(clientX, clientY);
+        latestPropsRef.current.onCarryHover(dropZoneAt(clientX, clientY));
+      },
+      onCarryEnd: (clientX, clientY) => {
+        const zone = clientX === null || clientY === null ? null : dropZoneAt(clientX, clientY);
+        endCarry();
+        if (zone !== null) {
+          latestPropsRef.current.onCarryDrop(zone);
+        }
+      },
       onStrokeSegment: (sample) => {
         const result = latestPropsRef.current.onStrokeSegment(sample);
         if (result !== null && result.cellsTouched > 0) {
@@ -235,10 +318,8 @@ export function CuttingBoardCanvas({
         class="cutting-board-canvas"
         data-testid="cutting-board"
       />
-      <div class="board-side-badge" data-testid="side-badge">
-        {sideLabel}
-      </div>
-      <div class="board-hint">{hintText}</div>
+      {hintText !== null ? <div class="board-hint">{hintText}</div> : null}
+      <canvas ref={carryCanvasRef} class="carried-tuber" hidden aria-hidden="true" />
     </div>
   );
 }

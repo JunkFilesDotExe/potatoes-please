@@ -13,6 +13,8 @@ export interface BoardRenderParams {
   readonly tuberCanvas: HTMLCanvasElement;
   readonly activeTool: ToolId;
   readonly flipScaleX: number;
+  /** False while the tuber is lifted off the board and carried elsewhere. */
+  readonly showTuber: boolean;
   readonly particles: readonly PeelParticle[];
   readonly cursor: ToolCursorState;
 }
@@ -24,7 +26,7 @@ export function renderCuttingBoardScene(
   ctx: CanvasRenderingContext2D,
   params: BoardRenderParams,
 ): void {
-  const { width, height, tuberCanvas, activeTool, flipScaleX, particles, cursor } = params;
+  const { width, height, tuberCanvas, activeTool, flipScaleX, showTuber, particles, cursor } = params;
   ctx.clearRect(0, 0, width, height);
 
   const viewport = computeTuberViewport(width, height);
@@ -56,6 +58,11 @@ export function renderCuttingBoardScene(
     ctx.stroke();
   }
   ctx.restore();
+
+  if (!showTuber) {
+    drawParticles(ctx, particles);
+    return;
+  }
 
   const safeScaleX = Math.max(0.04, Math.abs(flipScaleX));
   const centerX = viewport.tuberX + viewport.tuberSizePx * 0.5;
