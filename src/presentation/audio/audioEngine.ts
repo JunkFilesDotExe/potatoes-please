@@ -25,8 +25,6 @@ const MUSIC_LOOP_END_SAMPLE: Readonly<Record<MusicTrackId, number>> = {
 /** One-shot stem that lands with the draft slam and hands off on the beat to the Ministry loop. */
 const DRAFT_DROP_CLIP = 'track2_draft_drop';
 const DRAFT_DROP_END_SAMPLE = 529200;
-/** The slam plays at full voice gain on the drop's first sample (headroom checked in tools/audio). */
-const DRAFT_SLAM_GAIN = 1;
 
 /** Everything the conscription scene plays, fetched before the last kitchen potato is judged. */
 const CONSCRIPTION_CLIPS = ['door_knock', 'draft_slam', DRAFT_DROP_CLIP, 'track2_ministry'] as const;
@@ -226,27 +224,24 @@ export function createAudioEngine(): AudioEngine {
         return;
       }
       const dropStart = ctx.currentTime + SCHEDULE_LEAD_S;
-      if (slam !== null && sfxGain !== null && !muted) {
-        const slamSource = ctx.createBufferSource();
-        const slamGain = new GainNode(ctx, { gain: DRAFT_SLAM_GAIN });
-        slamSource.buffer = slam;
-        slamSource.connect(slamGain);
-        slamGain.connect(sfxGain);
-        slamSource.start(dropStart);
-      }
       if (loop === null) {
         activeMusicTrack = null;
-        return;
-      }
-      if (drop === null) {
+      } else if (drop === null) {
         // Without the stem, the Ministry day still gets its loop.
         createMusicSource(loop, 'track2_ministry')?.start(dropStart);
-        return;
+      } else {
+        const dropDuration = DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE;
+        // Trim to the rendered length so encoder tail padding never plays over the loop.
+        createMusicSource(drop, null)?.start(dropStart, 0, dropDuration);
+        createMusicSource(loop, 'track2_ministry')?.start(dropStart + dropDuration);
       }
-      const dropDuration = DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE;
-      // Trim to the rendered length so encoder tail padding never plays over the loop.
-      createMusicSource(drop, null)?.start(dropStart, 0, dropDuration);
-      createMusicSource(loop, 'track2_ministry')?.start(dropStart + dropDuration);
+      // Full voice gain on the drop's first sample; tools/audio checks the mix keeps headroom.
+      if (slam !== null && sfxGain !== null && !muted) {
+        const slamSource = ctx.createBufferSource();
+        slamSource.buffer = slam;
+        slamSource.connect(sfxGain);
+        slamSource.start(dropStart);
+      }
     });
   };
 

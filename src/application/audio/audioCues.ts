@@ -11,8 +11,7 @@ export type SfxId =
   | 'citation_stamp'
   | 'shift_pass'
   | 'day_complete'
-  | 'door_knock'
-  | 'draft_slam';
+  | 'door_knock';
 
 export type MusicTrackId = 'track1_main_shift' | 'track2_ministry';
 

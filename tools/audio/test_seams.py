@@ -51,7 +51,6 @@ def read_engine_constants() -> dict[str, float]:
     return {
         "music_gain": _engine_number(source, r"const MUSIC_GAIN = ([0-9.]+);"),
         "sfx_gain": _engine_number(source, r"const SFX_GAIN = ([0-9.]+);"),
-        "slam_gain": _engine_number(source, r"const DRAFT_SLAM_GAIN = ([0-9.]+);"),
         "sample_rate": _engine_number(source, r"const MUSIC_SAMPLE_RATE = ([0-9]+);"),
         "track1_loop_end": _engine_number(source, r"track1_main_shift: ([0-9]+),"),
         "track2_loop_end": _engine_number(source, r"track2_ministry: ([0-9]+),"),
@@ -230,7 +229,6 @@ def main() -> None:
     check_engine_constants(engine)
     music_gain = engine["music_gain"]
     sfx_gain = engine["sfx_gain"]
-    slam_gain = engine["slam_gain"]
 
     t1, t2, t2_drop = _load_or_build_music(args.wav_dir)
     if len(t1) != (T1_LOOP_END - T1_LOOP_START):
@@ -306,7 +304,7 @@ def main() -> None:
             raise AssertionError(f"{name} RMS ({st['rms_db']}) >= draft_slam ({slam_rms})")
 
     n_mix = min(len(slam_audio), len(t2_drop))
-    combined = slam_audio[:n_mix] * sfx_gain * slam_gain + t2_drop[:n_mix] * music_gain
+    combined = slam_audio[:n_mix] * sfx_gain + t2_drop[:n_mix] * music_gain
     mix_peak_lin = float(np.max(np.abs(combined)))
     mix_peak_db = _db(mix_peak_lin)
     if mix_peak_lin >= 0.98:
@@ -363,7 +361,7 @@ def main() -> None:
             f"| rms {s['pre_200ms_rms_db']:+.2f}->{s['post_200ms_rms_db']:+.2f} dB"
         )
     print(
-        f"[MIX]  slam*{sfx_gain * slam_gain:g} + drop*{music_gain:g} peak={mix_peak_lin:.4f} ({mix_peak_db:+.2f} dBFS) | "
+        f"[MIX]  slam*{sfx_gain:g} + drop*{music_gain:g} peak={mix_peak_lin:.4f} ({mix_peak_db:+.2f} dBFS) | "
         f"draft_slam loudest SFX ({slam_peak:+.2f} pk / {slam_rms:+.2f} rms)"
     )
     for asset_name, entry in encoded_checks.items():
