@@ -89,7 +89,7 @@ export const RU_MESSAGES: LocalizedText = {
   evening: {
     bonusLabel: 'Премия за чистую смену',
     bunkLabel: 'Койка и столовая',
-    machinesLabel: 'Обслуживание машин',
+    machinesLabel: 'Обслуживание оборудования',
     carriedLabel: 'Остаток с прошлого дня',
     balanceLabel: 'На счету',
     toDesk: 'К окну снабжения',
