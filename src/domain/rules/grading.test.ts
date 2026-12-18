@@ -122,13 +122,13 @@ describe('directives and grading', () => {
     const day1 = getDayDirective(1);
     const cleanTuber = buildControlledTuber('young_yellow');
 
-    const first = evaluateTuberJudgment(cleanTuber, 'pot', day1, 0, 0);
+    const first = evaluateTuberJudgment(cleanTuber, 'pot', day1);
     expect(first.passed).toBe(true);
     expect(first.citations).toEqual([]);
     expect(first.payDelta).toBe(day1.payPerCleanTuber);
     expect(first.inspectorMood).toBe('unimpressed');
 
-    const second = evaluateTuberJudgment(cleanTuber, 'pot', day1, 1, 0);
+    const second = evaluateTuberJudgment(cleanTuber, 'pot', day1, { priorConsecutivePasses: 1 });
     expect(second.passed).toBe(true);
     expect(second.inspectorMood).toBe('approving');
   });
@@ -147,7 +147,7 @@ describe('directives and grading', () => {
       },
     );
 
-    const judgment = evaluateTuberJudgment(sloppyTuber, 'pot', day1, 0, 0);
+    const judgment = evaluateTuberJudgment(sloppyTuber, 'pot', day1);
     expect(judgment.passed).toBe(false);
     expect(judgment.payDelta).toBeLessThan(0);
     expect(judgment.inspectorMood).toBe('furious');
@@ -165,7 +165,7 @@ describe('directives and grading', () => {
       exposedBruises: 4,
     });
 
-    const crumbJudgment = evaluateTuberJudgment(crumbTuber, 'pot', day3, 0, 0);
+    const crumbJudgment = evaluateTuberJudgment(crumbTuber, 'pot', day3);
     expect(crumbJudgment.summary.exposedEyeSpots).toBe(0);
     expect(crumbJudgment.summary.exposedBruiseSpots).toBe(0);
     expect(crumbJudgment.passed).toBe(true);
@@ -175,7 +175,7 @@ describe('directives and grading', () => {
       { exposedEyes: 6, exposedBruises: 6 },
       { exposedEyes: 5 },
     );
-    const spotJudgment = evaluateTuberJudgment(spotTuber, 'pot', day3, 0, 0);
+    const spotJudgment = evaluateTuberJudgment(spotTuber, 'pot', day3);
     expect(spotJudgment.passed).toBe(false);
     expect(spotJudgment.summary.exposedEyeSpots).toBe(2);
     expect(spotJudgment.summary.exposedBruiseSpots).toBe(1);
@@ -199,12 +199,14 @@ describe('directives and grading', () => {
     const day2 = getDayDirective(2);
     const contraband = buildControlledTuber('green_contraband', { solanineCells: 8 });
 
-    const approvedWrong = evaluateTuberJudgment(contraband, 'pot', day2, 0, 0);
+    const approvedWrong = evaluateTuberJudgment(contraband, 'pot', day2);
     expect(approvedWrong.passed).toBe(false);
     expect(approvedWrong.inspectorMood).toBe('furious');
     expect(approvedWrong.citations.some((c) => c.code === 'solanine_contraband')).toBe(true);
 
-    const rejectedRight = evaluateTuberJudgment(contraband, 'chute', day2, 1, 0);
+    const rejectedRight = evaluateTuberJudgment(contraband, 'chute', day2, {
+      priorConsecutivePasses: 1,
+    });
     expect(rejectedRight.passed).toBe(true);
     expect(rejectedRight.citations).toEqual([]);
     expect(rejectedRight.payDelta).toBe(day2.payPerCleanTuber);
@@ -214,7 +216,7 @@ describe('directives and grading', () => {
     const day2 = getDayDirective(2);
     const cleanTuber = buildControlledTuber('russet');
 
-    const falseReject = evaluateTuberJudgment(cleanTuber, 'chute', day2, 0, 0);
+    const falseReject = evaluateTuberJudgment(cleanTuber, 'chute', day2);
     expect(falseReject.passed).toBe(false);
     expect(falseReject.inspectorMood).toBe('suspicious');
     expect(falseReject.citations.map((c) => c.code)).toEqual(['false_reject']);
@@ -228,11 +230,11 @@ describe('directives and grading', () => {
       { fleshLostRatio: 0.35 },
     );
 
-    const potWaste = evaluateTuberJudgment(butcheredTuber, 'pot', day3, 0, 0);
+    const potWaste = evaluateTuberJudgment(butcheredTuber, 'pot', day3);
     expect(potWaste.passed).toBe(false);
     expect(potWaste.citations.map((c) => c.code)).toEqual(['excessive_flesh_waste']);
 
-    const chuteWaste = evaluateTuberJudgment(butcheredTuber, 'chute', day3, 0, 0);
+    const chuteWaste = evaluateTuberJudgment(butcheredTuber, 'chute', day3);
     expect(chuteWaste.passed).toBe(false);
     expect(chuteWaste.citations.map((c) => c.code)).toEqual(['excessive_flesh_waste']);
   });

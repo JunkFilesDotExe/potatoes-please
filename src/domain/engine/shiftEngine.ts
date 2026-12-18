@@ -237,9 +237,11 @@ export function judgeCurrentTuber(
     state.currentTuber,
     decision,
     state.directive,
-    state.consecutivePasses,
-    state.consecutiveMistakes,
-    state.loadout.payBonusPerCleanTuber,
+    {
+      priorConsecutivePasses: state.consecutivePasses,
+      priorConsecutiveMistakes: state.consecutiveMistakes,
+      payBonusPerCleanTuber: state.loadout.payBonusPerCleanTuber,
+    },
   );
 
   const nextQuotaCompleted = state.quotaCompleted + (judgment.passed ? 1 : 0);
