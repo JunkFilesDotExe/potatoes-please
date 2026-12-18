@@ -8,6 +8,8 @@ interface DaySummaryModalProps {
   readonly text: LocalizedText;
   readonly onNextDay: () => void;
   readonly onRestart: () => void;
+  /** Kept off screen while another scene ends the day. */
+  readonly hidden?: boolean;
 }
 
 /**
@@ -18,8 +20,9 @@ export function DaySummaryModal({
   text,
   onNextDay,
   onRestart,
+  hidden = false,
 }: DaySummaryModalProps) {
-  if (shift.phase !== 'day_complete') {
+  if (shift.phase !== 'day_complete' || hidden) {
     return null;
   }
 
@@ -35,11 +38,7 @@ export function DaySummaryModal({
     <section class="day-complete-overlay" data-testid="day-summary">
       <div class="summary-card">
         <div class="summary-header">
-          <InspectorPortrait
-            inspector={shift.directive.inspector}
-            mood={summaryMood}
-            size={56}
-          />
+          <InspectorPortrait inspector={shift.directive.inspector} mood={summaryMood} size={56} />
           <div class="summary-heading-group">
             <span class="memo-stamp">
               {text.dayLabel} {shift.dayNumber} · {text.dayCompleteHeading}

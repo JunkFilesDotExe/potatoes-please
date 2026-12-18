@@ -6,7 +6,7 @@ Engineering rules and architecture guide for coding agents working in **Potatoes
 
 **Potatoes, Please** is a mobile-first, bilingual (`ru` / `en`) tactile potato-peeling, quality-inspection, and kitchen-automation web game. Players start with a paring knife under Babushka's watch, escalate into shifting Ministry of Root Vegetables directives with grading and citations, draft between-day upgrade blueprints, and gradually automate their kitchen line as quotas outgrow manual peeling.
 
-Implemented so far: playable RU/EN Day 1–3 manual peeling, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline: the warm kitchen theme for Babushka's day, the Ministry loop played on Ministry days, and assets plus engine support for the conscription transition (knock and slam effects, the one-shot draft drop stem); that scene is not wired into play yet.
+Implemented so far: playable RU/EN Day 1–3 manual peeling on a physical desk, normal-shaded heightfield rendering, Babushka & Ministry Inspector portraits, citation slips, shift ledger, and code-synthesized music and tactile SFX (`public/audio/`) built by the `tools/audio/` pipeline. Day 1 is a short three-potato kitchen shift with Babushka on a wooden board; it ends in the conscription scene (a knock, the officer in the doorway, the draft notice slammed down on the drop's first sample, the player's acknowledgement stamp), after which Ministry days run on a steel tray to the Ministry loop.
 
 ## Architecture & Hard Boundaries
 
@@ -29,7 +29,7 @@ src/
     canvas/       # Normal-shaded heightfield blitter, board viewport, peel ribbons, tool cursor
     input/        # Touch-safe Pointer Events: coalesced peeling strokes and hold-to-carry
     portraits/    # Parametric code-synthesized Babushka & Ministry Inspector SVG portraits
-    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, ledger, DevToolbar
+    ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, ledger, conscription scene, DevToolbar
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # Web Audio playback: sample-accurate music loops, hard cut, drop-to-loop handoff, tactile SFX
 tools/

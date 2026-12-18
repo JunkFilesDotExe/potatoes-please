@@ -7,6 +7,8 @@ interface CounterStripProps {
   readonly text: LocalizedText;
   readonly inspector: InspectorKind;
   readonly mood: InspectorMood;
+  /** Words for a scripted moment, in place of the inspector's usual line for their mood. */
+  readonly quip?: string | null;
   /** Corner controls (the settings gear) that sit on the counter's far edge. */
   readonly children?: ComponentChildren;
 }
@@ -14,12 +16,12 @@ interface CounterStripProps {
 /**
  * The person across the counter: their face and what they just said, nothing else.
  */
-export function CounterStrip({ text, inspector, mood, children }: CounterStripProps) {
+export function CounterStrip({ text, inspector, mood, quip = null, children }: CounterStripProps) {
   return (
     <section class="counter-strip" aria-label={text.inspectorNames[inspector]}>
       <InspectorPortrait inspector={inspector} mood={mood} size={64} />
       <p class="speech-bubble" data-testid="inspector-quip">
-        {text.inspectorQuips[inspector][mood]}
+        {quip ?? text.inspectorQuips[inspector][mood]}
       </p>
       {children}
     </section>
