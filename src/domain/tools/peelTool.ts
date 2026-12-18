@@ -1,3 +1,4 @@
+import { wearDefectCell } from '../potato/defectWear';
 import {
   computeCoreHeightFloor,
   DEFAULT_TUBER_GRID_SIZE,
@@ -86,8 +87,6 @@ export interface StrokeResult {
   readonly fleshRemoved: number;
   readonly defectsClearedCells: number;
 }
-
-const DEFECT_CLEAR_SNAP_DEPTH = 4;
 
 interface DragTracker {
   dragId: number;
@@ -222,17 +221,8 @@ function carveCell(
       totals.fleshRemoved += cutFlesh;
       touched = true;
 
-      const defectDepth = side.defectDepth[idx] ?? 0;
-      const defectKind = side.defectKind[idx] ?? DEFECT_KIND.None;
-      if (defectKind !== DEFECT_KIND.None && defectDepth > 0) {
-        const nextDefectDepth = Math.max(0, defectDepth - cutFlesh);
-        if (nextDefectDepth <= DEFECT_CLEAR_SNAP_DEPTH) {
-          side.defectDepth[idx] = 0;
-          side.defectKind[idx] = DEFECT_KIND.None;
-          totals.defectsClearedCells += 1;
-        } else {
-          side.defectDepth[idx] = nextDefectDepth;
-        }
+      if (wearDefectCell(side, idx, cutFlesh)) {
+        totals.defectsClearedCells += 1;
       }
     }
   }
