@@ -100,6 +100,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       const bumpRevision = outcome.events.some((event) => event.type === 'TuberArrived');
       applyAction(outcome, { bumpRevision });
     },
+    session.prepareAhead,
   );
 
   const toggleTool = (): void => {
