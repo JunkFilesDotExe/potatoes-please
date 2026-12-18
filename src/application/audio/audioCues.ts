@@ -37,7 +37,7 @@ export type AudioCueCommand =
     };
 
 /** The two beats of the conscription scene that carry sound. */
-export type ConscriptionBeat = 'knock' | 'slam';
+export type ConscriptionBeat = 'arrive' | 'knock' | 'slam';
 
 const MUSIC_BY_INSPECTOR: Readonly<Record<InspectorKind, MusicTrackId>> = {
   babushka: 'track1_main_shift',
@@ -52,10 +52,14 @@ export function createDayMusicCue(inspector: InspectorKind): AudioCueCommand {
 }
 
 /**
- * Cues for a conscription beat: the music cuts dead on the first of three knocks, and the notice
- * lands with the slam and the Ministry drop together.
+ * Cues for a conscription beat: the scene makes sure its clips are fetched (normally done on the
+ * last kitchen potato), the music cuts dead on the first of three knocks, and the notice lands
+ * with the slam and the Ministry drop together.
  */
 export function createConscriptionCues(beat: ConscriptionBeat): readonly AudioCueCommand[] {
+  if (beat === 'arrive') {
+    return [{ kind: 'music', action: 'prepare_conscription' }];
+  }
   if (beat === 'knock') {
     return [
       { kind: 'music', action: 'hard_cut' },

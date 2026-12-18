@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDayDirective } from '../../domain/rules/directives';
 import { summarizeTuber } from '../../domain/potato/tuberMetrics';
 import { generateTuber } from '../../domain/potato/tuberGenerator';
-import {
-  createConscriptionCues,
-  createDayMusicCue,
-  mapDomainEventsToAudioCues,
-} from './audioCues';
+import { createConscriptionCues, createDayMusicCue, mapDomainEventsToAudioCues } from './audioCues';
 
 describe('mapDomainEventsToAudioCues', () => {
   it('maps day start, tactile peel strokes, gouges, and eye pops accurately', () => {
@@ -155,20 +151,37 @@ describe('mapDomainEventsToAudioCues', () => {
       kind: 'music',
       action: 'prepare_conscription',
     });
+    // A chute judgment leaves the count one short, so the (cached) fetch is asked for again.
+    const chuted = { ...judged(2), judgment: { ...judged(2).judgment, passed: false } };
+    expect(mapDomainEventsToAudioCues([chuted])).toContainEqual({
+      kind: 'music',
+      action: 'prepare_conscription',
+    });
 
     const dayEnd = mapDomainEventsToAudioCues([
       judged(3),
-      { type: 'DayCompleted', dayNumber: 1, quotaCompleted: 3, citationsIssued: 0, netEarnings: 30 },
+      {
+        type: 'DayCompleted',
+        dayNumber: 1,
+        quotaCompleted: 3,
+        citationsIssued: 0,
+        netEarnings: 30,
+      },
     ]);
     expect(dayEnd).not.toContainEqual({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });
     expect(dayEnd).not.toContainEqual({ kind: 'music', action: 'duck_brief' });
   });
 
   it('cuts the music on the knock and lands the notice with the drop', () => {
+    expect(createConscriptionCues('arrive')).toEqual([
+      { kind: 'music', action: 'prepare_conscription' },
+    ]);
     expect(createConscriptionCues('knock')).toEqual([
       { kind: 'music', action: 'hard_cut' },
       { kind: 'sfx', sfx: 'door_knock', gain: 1 },
     ]);
-    expect(createConscriptionCues('slam')).toEqual([{ kind: 'music', action: 'drop_into_ministry' }]);
+    expect(createConscriptionCues('slam')).toEqual([
+      { kind: 'music', action: 'drop_into_ministry' },
+    ]);
   });
 });
