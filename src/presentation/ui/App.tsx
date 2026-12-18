@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../application/i18n/messages';
 import {
   createGameSession,
@@ -16,15 +16,12 @@ import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
 import { DevToolbar } from './DevToolbar';
-import { useRoomTheme, useTimedFlag } from './deskEffects';
+import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
 import { SettingsGear } from './SettingsGear';
 import { useAcceptedStamp } from './useAcceptedStamp';
 import { useDeskAudio } from './useDeskAudio';
-
-/** How long the desk shakes when the draft notice lands; matches `desk-shake` in app.css. */
-const SLAM_SHAKE_MS = 420;
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -41,7 +38,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const [hoveredZone, setHoveredZone] = useState<DropZoneId | null>(null);
   const [carrying, setCarrying] = useState(false);
   const [conscriptionStage, setConscriptionStage] = useState<ConscriptionStage | null>(null);
-  const [shaking, shakeDesk] = useTimedFlag(SLAM_SHAKE_MS);
+  const [shaking, setShaking] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [accepted, stampAccepted] = useAcceptedStamp();
   const audio = useDeskAudio(session, snapshot.muted, snapshot.volume);
 
@@ -105,8 +103,17 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   };
 
   return (
-    <main class={`desk-shell desk-${shift.directive.inspector}${shaking ? ' is-shaking' : ''}`}>
-      <h1 class="sr-only">{text.appTitle}</h1>
+    <main
+      class={`desk-shell desk-${shift.directive.inspector}${shaking ? ' is-shaking' : ''}`}
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'desk-shake') {
+          setShaking(false);
+        }
+      }}
+    >
+      <h1 class="sr-only" ref={headingRef} tabIndex={-1}>
+        {text.appTitle}
+      </h1>
       <CounterStrip
         text={text}
         inspector={shift.directive.inspector}
@@ -172,7 +179,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           quotaTarget={shift.directive.quotaTarget}
           open={memoOpen}
           onToggle={() => {
-            if (carrying) {
+            if (carrying || conscription) {
               return;
             }
             setDevOpen(false);
@@ -250,26 +257,28 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           <ConscriptionScene
             text={text}
             onCues={audio.play}
-            onSlam={shakeDesk}
+            onSlam={() => {
+              setShaking(true);
+            }}
             onStageChange={setConscriptionStage}
             onReport={() => {
-              setConscriptionStage(null);
               applyAction(session.startNextDay(), { resetOverlays: true });
+              // The focused stamp leaves with the scene; land keyboard users at the top of the desk.
+              headingRef.current?.focus();
             }}
           />
-        ) : null}
-
-        <DaySummaryModal
-          hidden={conscription}
-          shift={shift}
-          text={text}
-          onNextDay={() => {
-            applyAction(session.startNextDay(), { resetOverlays: true });
-          }}
-          onRestart={() => {
-            applyAction(session.restartShiftOne(), { resetOverlays: true });
-          }}
-        />
+        ) : (
+          <DaySummaryModal
+            shift={shift}
+            text={text}
+            onNextDay={() => {
+              applyAction(session.startNextDay(), { resetOverlays: true });
+            }}
+            onRestart={() => {
+              applyAction(session.restartShiftOne(), { resetOverlays: true });
+            }}
+          />
+        )}
       </div>
 
       <DropZones

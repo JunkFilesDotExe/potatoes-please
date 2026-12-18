@@ -1023,6 +1023,8 @@ body[data-room] #app {
   left: 50%;
   z-index: 40;
   width: min(88%, 340px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1165,5 +1167,17 @@ body[data-room] #app {
 @keyframes notice-fade {
   to {
     opacity: 0;
+  }
+}
+
+/* Short landscape screens: keep the whole notice, stamp included, on the board. */
+@media (max-height: 520px) {
+  .draft-notice {
+    gap: 4px;
+    padding: 10px 12px 12px;
+  }
+
+  .notice-title {
+    font-size: 1.2rem;
   }
 }

@@ -16,15 +16,21 @@ const DOORWAY_AT_MS = KNOCK_AT_MS + 1250;
 const DOORWAY_HOLD_MS = 2700;
 /** The notice ignores presses this long after landing, so a tap meant for the door can't stamp it. */
 const NOTICE_ARM_MS = 700;
-/** Time to see the stamp before the Ministry day starts. */
-const STAMPED_HOLD_MS = 900;
+/**
+ * The Ministry day starts when the stamped notice's exit animation ends; this only covers a browser
+ * that never fires `animationend` (animations switched off).
+ */
+const STAMPED_FALLBACK_MS = 1600;
+/** Keys that send the officer's notice down early, like a tap on the doorway. */
+const SKIP_KEYS: ReadonlySet<string> = new Set(['Enter', ' ', 'Escape']);
 
 interface ConscriptionSceneProps {
   readonly text: LocalizedText;
   readonly onCues: (cues: readonly AudioCueCommand[]) => void;
   /** The notice has landed: shake the desk. */
   readonly onSlam: () => void;
-  readonly onStageChange: (stage: ConscriptionStage) => void;
+  /** Reports each beat, and null once the scene is gone. */
+  readonly onStageChange: (stage: ConscriptionStage | null) => void;
   /** The player stamped the notice and has seen it: start the Ministry day. */
   readonly onReport: () => void;
 }
@@ -104,6 +110,7 @@ export function ConscriptionScene({
   callbacksRef.current = { onCues, onSlam, onStageChange, onReport };
   const doorwayTimerRef = useRef<number | null>(null);
   const stampRef = useRef<HTMLButtonElement | null>(null);
+  const reportedRef = useRef(false);
 
   const landNotice = (): void => {
     if (doorwayTimerRef.current !== null) {
@@ -115,7 +122,16 @@ export function ConscriptionScene({
     callbacksRef.current.onSlam();
   };
 
+  const report = (): void => {
+    if (reportedRef.current) {
+      return;
+    }
+    reportedRef.current = true;
+    callbacksRef.current.onReport();
+  };
+
   useEffect(() => {
+    callbacksRef.current.onCues(createConscriptionCues('arrive'));
     const timers = [
       window.setTimeout(() => {
         setStage('knock');
@@ -133,6 +149,7 @@ export function ConscriptionScene({
       if (doorwayTimerRef.current !== null) {
         window.clearTimeout(doorwayTimerRef.current);
       }
+      callbacksRef.current.onStageChange(null);
     };
     // The scene runs once per mount; callbacks are read through the ref.
   }, []);
@@ -149,10 +166,20 @@ export function ConscriptionScene({
         window.clearTimeout(timer);
       };
     }
+    if (stage === 'doorway') {
+      const skipOnKey = (event: KeyboardEvent): void => {
+        if (SKIP_KEYS.has(event.key)) {
+          event.preventDefault();
+          landNotice();
+        }
+      };
+      window.addEventListener('keydown', skipOnKey);
+      return () => {
+        window.removeEventListener('keydown', skipOnKey);
+      };
+    }
     if (stage === 'stamped') {
-      const timer = window.setTimeout(() => {
-        callbacksRef.current.onReport();
-      }, STAMPED_HOLD_MS);
+      const timer = window.setTimeout(report, STAMPED_FALLBACK_MS);
       return () => {
         window.clearTimeout(timer);
       };
@@ -178,7 +205,9 @@ export function ConscriptionScene({
           onClick={landNotice}
         >
           <OfficerInDoorway />
-          <p class="doorway-line">{text.conscription.officerLine}</p>
+          <p class="doorway-line" role="alert">
+            {text.conscription.officerLine}
+          </p>
         </section>
       ) : null}
 
@@ -187,6 +216,11 @@ export function ConscriptionScene({
           class={`draft-notice${stage === 'stamped' ? ' is-stamped' : ''}`}
           data-testid="draft-notice"
           aria-labelledby="draft-notice-title"
+          onAnimationEnd={(event) => {
+            if (stage === 'stamped' && event.target === event.currentTarget) {
+              report();
+            }
+          }}
         >
           <header class="notice-header">
             <MinistrySeal />
@@ -195,13 +229,16 @@ export function ConscriptionScene({
           <h2 id="draft-notice-title" class="notice-title">
             {text.conscription.noticeTitle}
           </h2>
-          <p class="notice-body">{text.conscription.noticeBody}</p>
+          <p id="draft-notice-body" class="notice-body">
+            {text.conscription.noticeBody}
+          </p>
           <button
             type="button"
             ref={stampRef}
             class="notice-stamp-box"
             data-testid="notice-stamp"
             aria-label={text.conscription.stampAria}
+            aria-describedby="draft-notice-title draft-notice-body"
             aria-disabled={!noticeArmed || stage === 'stamped'}
             onClick={stamp}
           >
