@@ -108,7 +108,7 @@ describe('shiftEngine', () => {
     expect(kittedPay - plainPay).toBe(SHOCK_WORKER_PAY_BONUS);
   });
 
-  it('leaves requisitioned kit out of Babushka kitchen', () => {
+  it('leaves requisitioned kit out of Babushka’s kitchen', () => {
     const kitchen = startDay(1, 50, createLoadout(['bourgeois_peeler', 'inspection_lamp'])).state;
     expect(kitchen.loadout).toEqual(BASE_LOADOUT);
     expect(kitchen.availableTools).toEqual(['paring_knife']);

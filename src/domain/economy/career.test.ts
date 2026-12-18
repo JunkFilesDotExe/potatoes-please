@@ -82,6 +82,7 @@ describe('requisition desk', () => {
         const offer = draftBlueprints(seed, day, NEW_CAREER);
         expect(offer).toHaveLength(3);
         expect(offer[0]).toBe('bourgeois_peeler');
+        expect(draftBlueprints(seed, day, NEW_CAREER)).toEqual(offer);
         orders.add(offer.join());
       }
     }

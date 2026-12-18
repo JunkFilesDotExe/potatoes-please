@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DEFECT_KIND } from '../../domain/potato/tuberBuffer';
 import { generateTuber } from '../../domain/potato/tuberGenerator';
 import { createHeightfieldBlitter } from './heightfieldBlitter';
@@ -23,6 +23,11 @@ function installFakeCanvas(): { readonly pixels: () => Uint8ClampedArray } {
 }
 
 describe('heightfield blitter', () => {
+  const realDocument = (globalThis as { document?: unknown }).document;
+  afterEach(() => {
+    (globalThis as { document?: unknown }).document = realDocument;
+  });
+
   it('lets the inspection lamp show defects through the skin and nothing else', () => {
     const canvas = installFakeCanvas();
     const blitter = createHeightfieldBlitter();
