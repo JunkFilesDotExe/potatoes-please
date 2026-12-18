@@ -638,7 +638,7 @@ body,
   border-top: 1px dashed #a89270;
 }
 
-.ledger-balance dd {
+.ledger-balance.is-negative dd {
   color: var(--stamp-red);
 }
 

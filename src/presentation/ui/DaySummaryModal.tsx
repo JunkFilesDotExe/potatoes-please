@@ -88,6 +88,7 @@ export function DaySummaryModal({
   if (ledger.machineUpkeep > 0) {
     lines.push({ label: text.evening.machinesLabel, value: credits(ledger.machineUpkeep, '-') });
   }
+  const inDebt = ledger.balanceAfter < 0;
 
   return (
     <section class="day-complete-overlay" data-testid="day-summary">
@@ -119,7 +120,13 @@ export function DaySummaryModal({
             <dt>{text.netPayLabel}</dt>
             <dd>{text.formatCredits(ledger.net)}</dd>
           </div>
-          <div class="ledger-row ledger-balance">
+          {ledger.balanceBefore !== 0 ? (
+            <div class="ledger-row">
+              <dt>{text.evening.carriedLabel}</dt>
+              <dd>{text.formatCredits(ledger.balanceBefore)}</dd>
+            </div>
+          ) : null}
+          <div class={`ledger-row ledger-balance${inDebt ? ' is-negative' : ''}`}>
             <dt>{text.evening.balanceLabel}</dt>
             <dd data-testid="ledger-balance">{text.formatCredits(ledger.balanceAfter)}</dd>
           </div>
