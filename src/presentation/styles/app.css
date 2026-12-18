@@ -42,6 +42,9 @@ body,
 }
 
 .desk-shell {
+  /* Knob geometry; the board keeps BOARD_BOTTOM_RESERVE_PX (boardViewport.ts) clear for it. */
+  --knob-size: 60px;
+  --knob-inset: 12px;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -234,7 +237,7 @@ body,
 .board-hint {
   position: absolute;
   left: 50%;
-  bottom: 84px;
+  bottom: calc(var(--knob-size) + var(--knob-inset) + 12px);
   transform: translateX(-50%);
   max-width: calc(100% - 16px);
   padding: 4px 10px;
@@ -326,15 +329,15 @@ body,
   cursor: pointer;
   touch-action: manipulation;
   position: absolute;
-  bottom: 12px;
+  bottom: var(--knob-inset);
   z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 60px;
-  height: 60px;
+  width: var(--knob-size);
+  height: var(--knob-size);
   padding: 0;
   border-radius: 50%;
   border: 2px solid #82674d;
@@ -759,6 +762,54 @@ body,
   }
 }
 
+/* Fills while a still press is about to lift the potato. */
+.carry-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 49;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 240, 210, 0.85);
+  pointer-events: none;
+  opacity: 0;
+  animation: carry-ring-fill 260ms ease-out 160ms forwards;
+}
+
+.carry-ring[hidden] {
+  display: none;
+}
+
+@keyframes carry-ring-fill {
+  from {
+    opacity: 0;
+    scale: 1.5;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes carry-ring-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pot-steam path {
     animation: none;
@@ -767,6 +818,20 @@ body,
 
   .accepted-stamp {
     animation: none;
+  }
+
+  .carry-ring {
+    /* Still wait before showing it, so ordinary peeling presses don't flash a ring; just don't grow it. */
+    animation: carry-ring-appear 1ms linear 160ms forwards;
+  }
+
+  .settings-gear,
+  .clipboard-tab,
+  .clipboard-tab:hover,
+  .clipboard-tab.is-open,
+  .board-knob,
+  .drop-zone {
+    transition: none;
   }
 }
 

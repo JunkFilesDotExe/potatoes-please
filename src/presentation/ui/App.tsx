@@ -19,6 +19,7 @@ import { DevToolbar } from './DevToolbar';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
 import { DropZones } from './DropZones';
 import { SettingsGear } from './SettingsGear';
+import { useAcceptedStamp } from './useAcceptedStamp';
 
 interface AppProps {
   readonly initialLocale: Locale;
@@ -33,10 +34,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const [devOpen, setDevOpen] = useState(false);
   const [citationDismissed, setCitationDismissed] = useState(false);
   const [hoveredZone, setHoveredZone] = useState<DropZoneId | null>(null);
-  const [accepted, setAccepted] = useState<{ readonly label: string | null; readonly key: number }>({
-    label: null,
-    key: 0,
-  });
+  const [carrying, setCarrying] = useState(false);
+  const [accepted, stampAccepted] = useAcceptedStamp();
   const audioRef = useRef<AudioEngine | null>(null);
 
   if (audioRef.current === null) {
@@ -52,7 +51,10 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       engine?.unlock();
       engine?.dispatchCues([createDayMusicCue(session.getSnapshot().shift.directive.inspector)]);
     };
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+    window.addEventListener('pointerdown', handleFirstGesture, {
+      once: true,
+      passive: true,
+    });
     window.addEventListener('keydown', handleFirstGesture, { once: true });
     return () => {
       window.removeEventListener('pointerdown', handleFirstGesture);
@@ -79,7 +81,10 @@ export function App({ initialLocale, devMode = false }: AppProps) {
 
   const applyAction = (
     outcome: SessionActionResult,
-    options: { readonly bumpRevision?: boolean; readonly resetOverlays?: boolean } = {},
+    options: {
+      readonly bumpRevision?: boolean;
+      readonly resetOverlays?: boolean;
+    } = {},
   ): void => {
     setSnapshot(outcome.snapshot);
     if (options.bumpRevision ?? true) {
@@ -97,7 +102,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   const peelerUnlocked = shift.directive.unlockedTools.includes('bourgeois_peeler');
   const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
   const untouched = tuberSummary.skinRemainingRatio >= 0.999 && tuberSummary.fleshWasteRatio === 0;
-  const showHint = shift.dayNumber === 1 && shift.quotaCompleted === 0 && untouched;
+  const firstPotato =
+    shift.dayNumber === 1 && shift.quotaCompleted === 0 && shift.lastJudgment === null;
+  const hintText = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
 
   const toggleTool = (): void => {
     const nextTool: ToolId =
@@ -107,22 +114,19 @@ export function App({ initialLocale, devMode = false }: AppProps) {
   };
 
   const sendTuber = (zone: DropZoneId): void => {
-    if (shift.phase !== 'active') {
+    if (deskBusy) {
       return;
     }
     const outcome = session.judgeTuber(zone);
     applyAction(outcome);
     setCitationDismissed(false);
     const judgment = outcome.snapshot.shift.lastJudgment;
-    if (judgment !== null && judgment.passed) {
-      setAccepted((prev) => ({ label: text.passBanner(judgment.payDelta), key: prev.key + 1 }));
-    } else {
-      setAccepted((prev) => ({ label: null, key: prev.key }));
-    }
+    stampAccepted(judgment?.passed === true ? text.passBanner(judgment.payDelta) : null);
   };
 
   return (
     <main class={`desk-shell desk-${shift.directive.inspector}`}>
+      <h1 class="sr-only">{text.appTitle}</h1>
       <CounterStrip text={text} inspector={shift.directive.inspector} mood={shift.inspectorMood}>
         <SettingsGear
           text={text}
@@ -152,7 +156,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           tuber={shift.currentTuber}
           tuberRevision={tuberRevision}
           activeTool={shift.activeTool}
-          hintText={showHint ? text.boardHint : null}
+          hintText={hintText}
           disabled={deskBusy}
           onStrokeSegment={(sample) => {
             const outcome = session.applyStroke(
@@ -171,6 +175,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           }}
           onCarryHover={setHoveredZone}
           onCarryDrop={sendTuber}
+          onCarryChange={setCarrying}
         />
 
         <ClipboardTab
@@ -180,6 +185,9 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           quotaTarget={shift.directive.quotaTarget}
           open={memoOpen}
           onToggle={() => {
+            if (carrying) {
+              return;
+            }
             setDevOpen(false);
             setMemoOpen((prev) => !prev);
           }}
@@ -187,7 +195,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
 
         <BoardControls
           text={text}
-          disabled={deskBusy}
+          disabled={deskBusy || carrying}
           side={shift.currentTuber.activeSide}
           activeTool={shift.activeTool}
           peelerUnlocked={peelerUnlocked}
@@ -254,7 +262,10 @@ export function App({ initialLocale, devMode = false }: AppProps) {
               applyAction(session.cleanSpots());
             }}
             onFinishDay={() => {
-              applyAction(session.finishDay(), { bumpRevision: false, resetOverlays: true });
+              applyAction(session.finishDay(), {
+                bumpRevision: false,
+                resetOverlays: true,
+              });
             }}
           />
         ) : null}
@@ -277,8 +288,15 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         hovered={hoveredZone}
         acceptedLabel={accepted.label}
         acceptedKey={accepted.key}
-        onSend={sendTuber}
+        onSend={(zone) => {
+          if (!carrying) {
+            sendTuber(zone);
+          }
+        }}
       />
+      <p class="sr-only" role="status">
+        {accepted.label}
+      </p>
     </main>
   );
 }

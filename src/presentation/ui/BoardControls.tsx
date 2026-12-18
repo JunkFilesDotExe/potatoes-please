@@ -26,7 +26,13 @@ function PeelerIcon() {
   return (
     <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
       <path d="M15 18 L15 29" stroke="#2f6a57" stroke-width="4" stroke-linecap="round" />
-      <path d="M8 4 L15 18 L22 4" fill="none" stroke="#9aa3a7" stroke-width="2.5" stroke-linejoin="round" />
+      <path
+        d="M8 4 L15 18 L22 4"
+        fill="none"
+        stroke="#9aa3a7"
+        stroke-width="2.5"
+        stroke-linejoin="round"
+      />
       <path d="M10 6 L20 6" stroke="#d9dde0" stroke-width="2" />
     </svg>
   );
@@ -42,8 +48,22 @@ function FlipIcon() {
         stroke-width="2.6"
         stroke-linecap="round"
       />
-      <path d="M24 4 V11 H17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M8 28 V21 H15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <path
+        d="M24 4 V11 H17"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M8 28 V21 H15"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
     </svg>
   );
 }
@@ -69,7 +89,7 @@ export function BoardControls({
           class={`board-knob knob-tool${activeTool === 'bourgeois_peeler' ? ' is-peeler' : ''}`}
           data-testid="tool-btn"
           disabled={disabled}
-          aria-label={text.swapToolAria(text.toolNames[nextTool])}
+          aria-label={`${text.toolNames[activeTool]}. ${text.swapToolAria(text.toolNames[nextTool])}`}
           title={text.toolNames[activeTool]}
           onClick={onToggleTool}
         >

@@ -28,6 +28,7 @@ export function SettingsGear({
 }: SettingsGearProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const gearRef = useRef<HTMLButtonElement | null>(null);
   const volumePct = Math.round(volume * 100);
 
   useEffect(() => {
@@ -41,6 +42,10 @@ export function SettingsGear({
     };
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        // Keep keyboard focus on the desk instead of dropping it to the page when the panel goes.
+        if (rootRef.current?.contains(document.activeElement) === true) {
+          gearRef.current?.focus();
+        }
         setOpen(false);
       }
     };
@@ -56,6 +61,7 @@ export function SettingsGear({
     <div class="settings" ref={rootRef}>
       <button
         type="button"
+        ref={gearRef}
         class={`settings-gear${open ? ' is-open' : ''}`}
         data-testid="settings-gear"
         aria-label={text.settingsAria}
@@ -74,7 +80,12 @@ export function SettingsGear({
       </button>
 
       {open ? (
-        <div class="settings-panel" data-testid="settings-panel" role="group" aria-label={text.settingsAria}>
+        <div
+          class="settings-panel"
+          data-testid="settings-panel"
+          role="group"
+          aria-label={text.settingsAria}
+        >
           <div class="settings-row">
             <span class="settings-label">{text.languageLabel}</span>
             <button

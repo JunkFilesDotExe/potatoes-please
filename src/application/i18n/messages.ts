@@ -1,7 +1,6 @@
 import type { DirectiveCode, InspectorKind, InspectorMood } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import type { TuberSide } from '../../domain/potato/tuberBuffer';
-import type { VarietyId } from '../../domain/potato/variety';
 import type { ToolId } from '../../domain/tools/peelTool';
 import type { Locale } from './formatters';
 import { EN_MESSAGES } from './enMessages';
@@ -30,6 +29,8 @@ export interface LocalizedText {
   readonly wasteLabel: string;
   readonly spotsLabel: string;
   readonly boardHint: string;
+  /** Day-one hint once peeling has started: how to send the potato on. */
+  readonly carryHint: string;
   readonly flipButton: string;
   readonly potButton: string;
   readonly chuteButton: string;
@@ -60,7 +61,6 @@ export interface LocalizedText {
   readonly toolNames: Readonly<Record<ToolId, string>>;
   readonly inspectorNames: Readonly<Record<InspectorKind, string>>;
   readonly directiveDescriptions: Readonly<Record<DirectiveCode, string>>;
-  readonly varietyNames: Readonly<Record<VarietyId, string>>;
   readonly formatTubers: (count: number) => string;
   readonly formatCitations: (count: number) => string;
   readonly formatCredits: (amount: number) => string;
