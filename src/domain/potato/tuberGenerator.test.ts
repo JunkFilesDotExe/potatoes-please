@@ -2,6 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { flipTuber } from './tuberBuffer';
 import { generateTuber } from './tuberGenerator';
 import { summarizeTuber } from './tuberMetrics';
+import { POTATO_VARIETIES } from './variety';
+
+/** Mud-to-clean boundary edges per muddy cell: low for broad blotches, high for thin bands or speckle. */
+function mudEdgeRatio(dirt: Uint8Array, height: Uint8Array, size: number): number {
+  let edges = 0;
+  let muddy = 0;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const idx = y * size + x;
+      if ((dirt[idx] ?? 0) === 0) {
+        continue;
+      }
+      muddy += 1;
+      const neighbours = [x > 0 ? idx - 1 : -1, x < size - 1 ? idx + 1 : -1, idx - size, idx + size];
+      for (const next of neighbours) {
+        if (next >= 0 && next < dirt.length && (height[next] ?? 0) > 0 && (dirt[next] ?? 0) === 0) {
+          edges += 1;
+        }
+      }
+    }
+  }
+  return muddy === 0 ? 0 : edges / muddy;
+}
 
 describe('generateTuber', () => {
   it('generates identical front and back buffers for the same seed and variety', () => {
@@ -55,6 +78,23 @@ describe('generateTuber', () => {
     expect(russet.sides.front.initialDirtCells).toBeGreaterThan(
       young.sides.front.initialDirtCells,
     );
+  });
+
+  it('covers each variety with its share of mud', () => {
+    const tuber = generateTuber('russet', 7);
+    const side = tuber.sides.front;
+    const cellsInside = side.initialHeight.filter((h) => h > 0).length;
+    expect(side.initialDirtCells / cellsInside).toBeCloseTo(POTATO_VARIETIES.russet.dirtCoverage, 2);
+  });
+
+  it('lays mud in broad blotches rather than thin bands', () => {
+    // Summed sine stripes measured 0.84 to 2.05 edges per muddy cell on these tubers.
+    for (const variety of ['russet', 'sprouted', 'red_import', 'green_contraband'] as const) {
+      for (const seed of [7, 21, 99, 1234]) {
+        const side = generateTuber(variety, seed).sides.front;
+        expect(mudEdgeRatio(side.dirtDepth, side.initialHeight, side.size)).toBeLessThan(0.6);
+      }
+    }
   });
 
   it('flips active side cleanly', () => {

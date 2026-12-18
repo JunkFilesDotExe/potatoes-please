@@ -1,4 +1,5 @@
 import { createSeededRng, nextSeededInt } from '../engine/prng';
+import { createMudField } from './mudNoise';
 import {
   allocateSideArrays,
   computeCoreHeightFloor,
@@ -157,6 +158,44 @@ function stampDefectCluster(
   }
 }
 
+const MUD_EDGE_GRAIN = 0.06;
+const MUD_MIN_DEPTH = 7;
+const MUD_MAX_DEPTH = 22;
+
+/**
+ * Covers the requested share of the tuber's cells with mud, taking the densest cells of the noise
+ * field, so patches are thickest at their centres and thin out towards ragged edges.
+ * Returns the number of muddy cells.
+ */
+function applyMudPatches(dirtDepth: Uint8Array, mudScores: Float32Array, coverage: number): number {
+  const insideScores: number[] = [];
+  for (const score of mudScores) {
+    if (score >= 0) {
+      insideScores.push(score);
+    }
+  }
+  if (insideScores.length === 0 || coverage <= 0) {
+    return 0;
+  }
+  insideScores.sort((a, b) => a - b);
+  const thresholdIndex = Math.min(insideScores.length - 1, Math.floor((1 - coverage) * insideScores.length));
+  const threshold = insideScores[thresholdIndex] ?? 1;
+  const peak = insideScores[insideScores.length - 1] ?? 1;
+  const span = Math.max(1e-6, peak - threshold);
+
+  let muddyCells = 0;
+  for (let idx = 0; idx < mudScores.length; idx += 1) {
+    const score = mudScores[idx] ?? -1;
+    if (score < threshold) {
+      continue;
+    }
+    const thickness = Math.min(1, (score - threshold) / span);
+    dirtDepth[idx] = clampByte(MUD_MIN_DEPTH + thickness * (MUD_MAX_DEPTH - MUD_MIN_DEPTH));
+    muddyCells += 1;
+  }
+  return muddyCells;
+}
+
 function buildSideBuffer(
   size: number,
   rng: () => number,
@@ -165,11 +204,10 @@ function buildSideBuffer(
   mirrorX: boolean,
 ): TuberSideBuffer {
   const arrays = allocateSideArrays(size);
-  const dirtPhaseA = rng() * Math.PI * 2;
-  const dirtPhaseB = rng() * Math.PI * 2;
+  const mudField = createMudField(rng);
+  const mudScores = new Float32Array(size * size).fill(-1);
   const lenticelThreshold = 0.94;
 
-  let initialDirtCells = 0;
   let initialSkinCells = 0;
   let initialFleshMass = 0;
 
@@ -196,22 +234,16 @@ function buildSideBuffer(
       arrays.skinDepth[idx] = clampByte(skinThickness);
       initialSkinCells += 1;
 
-      const dirtWave =
-        0.5 +
-        0.28 * Math.sin(nx * 14 + dirtPhaseA) * Math.cos(ny * 12 + dirtPhaseB) +
-        0.22 * Math.sin((nx + ny) * 20 - dirtPhaseA);
-      const dirtScore = dirtWave * 0.72 + rng() * 0.28;
-      if (dirtScore > 1 - spec.dirtCoverage) {
-        const dirtAmount = 8 + Math.floor(rng() * 14);
-        arrays.dirtDepth[idx] = clampByte(dirtAmount);
-        initialDirtCells += 1;
-      }
+      // A little per-cell grain roughens the patch edges.
+      mudScores[idx] = mudField(nx, ny) + MUD_EDGE_GRAIN * rng();
 
       const baseSpeckle = 96 + Math.floor(rng() * 72);
       const isLenticel = rng() > lenticelThreshold;
       arrays.surfaceNoise[idx] = clampByte(isLenticel ? 32 + Math.floor(rng() * 44) : baseSpeckle);
     }
   }
+
+  const initialDirtCells = applyMudPatches(arrays.dirtDepth, mudScores, spec.dirtCoverage);
 
   const gridScale = size / DEFAULT_TUBER_GRID_SIZE;
   const placedDefects: PlacedDefect[] = [];
