@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { createGameSession, type GameSession } from './gameSession';
+import { CAREER_KEY, SETTINGS_KEY, type SaveStore } from './savedGame';
+
+function memoryStore(): SaveStore & { readonly kept: Map<string, string> } {
+  const kept = new Map<string, string>();
+  return {
+    kept,
+    read: (key) => kept.get(key) ?? null,
+    write: (key, value) => {
+      kept.set(key, value);
+    },
+    remove: (key) => {
+      kept.delete(key);
+    },
+  };
+}
+
+/** Sends one potato down the chute, then has the dev tools close the day. */
+function endDay(session: GameSession): void {
+  session.judgeTuber('chute');
+  session.finishDay();
+}
+
+/** Plays Babushka's day and walks through the knock to the first Ministry morning. */
+function reachMinistry(session: GameSession): void {
+  endDay(session);
+  session.startNextDay();
+}
+
+describe('a kept career', () => {
+  it("keeps nothing in Babushka's kitchen", () => {
+    const store = memoryStore();
+    const session = createGameSession('en', 5, store);
+    endDay(session);
+
+    expect(store.kept.has(CAREER_KEY)).toBe(false);
+    expect(createGameSession('en', 5, store).getSnapshot().shift.dayNumber).toBe(1);
+  });
+
+  it('starts a day over from its morning after a reload mid-shift', () => {
+    const store = memoryStore();
+    const session = createGameSession('en', 5, store);
+    reachMinistry(session);
+    const morning = session.getSnapshot().career;
+    session.judgeTuber('chute');
+
+    const reloaded = createGameSession('en', 99, store).getSnapshot();
+
+    expect(reloaded.shift.dayNumber).toBe(2);
+    expect(reloaded.shift.phase).toBe('active');
+    expect(reloaded.shift.tubersJudged).toBe(0);
+    expect(reloaded.shift.seed).toBe(5);
+    expect(reloaded.career).toEqual(morning);
+  });
+
+  it("brings back a finished day's evening, purchase and all, and carries on from it", () => {
+    const store = memoryStore();
+    const session = createGameSession('en', 5, store);
+    reachMinistry(session);
+    endDay(session);
+    const finished = session.getSnapshot();
+
+    const reloaded = createGameSession('en', 5, store);
+    const evening = reloaded.getSnapshot();
+    expect(evening.shift.phase).toBe('day_complete');
+    expect(evening.shift.dayNumber).toBe(2);
+    expect(evening.shift.tubersJudged).toBe(finished.shift.tubersJudged);
+    expect(evening.shift.citationsIssued).toBe(finished.shift.citationsIssued);
+    expect(evening.evening).toEqual(finished.evening);
+    expect(evening.career).toEqual(finished.career);
+
+    expect(reloaded.startNextDay().snapshot.shift.dayNumber).toBe(3);
+    expect(createGameSession('en', 5, store).getSnapshot().shift.phase).toBe('active');
+  });
+
+  it('remembers tonight’s requisition so it cannot be bought twice', () => {
+    const store = memoryStore();
+    const session = createGameSession('en', 5, store);
+    reachMinistry(session);
+    session.jumpToDay(4);
+    endDay(session);
+    const offer = session.getSnapshot().evening?.offer ?? [];
+    expect(offer.length).toBeGreaterThan(0);
+    // Give the books enough to buy anything on offer.
+    const kept = JSON.parse(store.kept.get(CAREER_KEY) ?? '{}') as {
+      career: { balance: number };
+    };
+    kept.career.balance = 1000;
+    store.kept.set(CAREER_KEY, JSON.stringify(kept));
+
+    const rich = createGameSession('en', 5, store);
+    const first = offer[0];
+    if (first === undefined) {
+      throw new Error('no offer');
+    }
+    const bought = rich.requisition(first).snapshot;
+    expect(bought.evening?.requisitioned).toBe(first);
+
+    const reloaded = createGameSession('en', 5, store);
+    expect(reloaded.getSnapshot().evening?.requisitioned).toBe(first);
+    expect(reloaded.getSnapshot().career).toEqual(bought.career);
+    const second = offer[1];
+    if (second !== undefined) {
+      expect(reloaded.requisition(second).snapshot.career).toEqual(bought.career);
+    }
+  });
+
+  it('forgets the career when the player starts over', () => {
+    const store = memoryStore();
+    const session = createGameSession('en', 5, store);
+    reachMinistry(session);
+    expect(store.kept.has(CAREER_KEY)).toBe(true);
+
+    session.restartShiftOne();
+
+    expect(store.kept.has(CAREER_KEY)).toBe(false);
+    expect(createGameSession('en', 5, store).getSnapshot().shift.dayNumber).toBe(1);
+  });
+
+  it('ignores a broken save and keeps the settings apart from it', () => {
+    const store = memoryStore();
+    store.kept.set(CAREER_KEY, '{"version":1,"seed":5,"dayNumber":"three"}');
+    const session = createGameSession('en', 5, store);
+    expect(session.getSnapshot().shift.dayNumber).toBe(1);
+
+    session.toggleLocale();
+    session.toggleMute();
+    session.setVolume(0.3);
+    expect(store.kept.has(SETTINGS_KEY)).toBe(true);
+
+    const reloaded = createGameSession('en', 5, store).getSnapshot();
+    expect(reloaded.locale).toBe('ru');
+    expect(reloaded.muted).toBe(true);
+    expect(reloaded.volume).toBe(0.3);
+  });
+});

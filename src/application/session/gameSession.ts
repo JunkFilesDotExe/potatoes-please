@@ -14,6 +14,7 @@ import {
   type DayLedger,
 } from '../../domain/economy/career';
 import { createLoadout } from '../../domain/economy/loadout';
+import { reopenClosedDay, tallyClosedDay } from '../../domain/engine/closedDay';
 import { clearLineJam, tickShift } from '../../domain/engine/lineShift';
 import { prepareUpcomingTubers } from '../../domain/engine/tuberSpawner';
 import {
@@ -31,6 +32,16 @@ import type { VarietyId } from '../../domain/potato/variety';
 import type { JudgmentDecision } from '../../domain/rules/grading';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { MESSAGES, type Locale, type LocalizedText } from '../i18n/messages';
+import {
+  CAREER_KEY,
+  decodeSavedCareer,
+  decodeSavedSettings,
+  encodeSavedCareer,
+  encodeSavedSettings,
+  SETTINGS_KEY,
+  type SaveStore,
+  type SavedEvening,
+} from './savedGame';
 
 /** The books and the requisition desk after a finished day, until the next day starts. */
 export interface EveningState {
@@ -99,16 +110,70 @@ export function resolveLocale(languageTag: string | undefined): Locale {
   return 'en';
 }
 
+/** A store that keeps nothing, for sessions that shouldn't outlive the page. */
+const NO_STORE: SaveStore = {
+  read: () => null,
+  write: () => undefined,
+  remove: () => undefined,
+};
+
 /**
  * Orchestrates live shift state, localization, and domain commands without touching DOM or UI.
+ * Settings and the Ministry career are kept in `store` and picked up again on the next visit: a
+ * day in progress starts over, a finished day's evening comes back as it was left.
  */
-export function createGameSession(initialLocale: Locale, seed = 2026): GameSession {
-  let locale: Locale = initialLocale;
-  let muted = false;
-  let volume = 0.75;
-  let career: CareerState = NEW_CAREER;
+export function createGameSession(
+  initialLocale: Locale,
+  initialSeed = 2026,
+  store: SaveStore = NO_STORE,
+): GameSession {
+  const settings = decodeSavedSettings(store.read(SETTINGS_KEY));
+  const saved = decodeSavedCareer(store.read(CAREER_KEY));
+  let locale: Locale = settings?.locale ?? initialLocale;
+  let muted = settings?.muted ?? false;
+  let volume = settings?.volume ?? 0.75;
+  const seed = saved?.seed ?? initialSeed;
+  let career: CareerState = saved?.career ?? NEW_CAREER;
   let evening: EveningState | null = null;
+  let tally = saved?.evening?.tally ?? null;
   let shift = startDay(1, seed).state;
+  if (saved !== null) {
+    const { dayNumber, evening: savedEvening } = saved;
+    if (savedEvening === null) {
+      shift = startDay(dayNumber, seed, createLoadout(career.blueprints)).state;
+    } else {
+      const kitThatDay = career.blueprints.filter((id) => id !== savedEvening.requisitioned);
+      shift = reopenClosedDay(dayNumber, seed, createLoadout(kitThatDay), savedEvening.tally);
+      evening = {
+        ledger: savedEvening.ledger,
+        offer: savedEvening.offer,
+        requisitioned: savedEvening.requisitioned,
+      };
+    }
+  }
+
+  const saveSettings = (): void => {
+    store.write(SETTINGS_KEY, encodeSavedSettings({ locale, muted, volume }));
+  };
+
+  /** Keeps where the career stands; Babushka's kitchen and its evening are never kept. */
+  const saveCareer = (): void => {
+    if (shift.directive.inspector !== 'ministry') {
+      store.remove(CAREER_KEY);
+      return;
+    }
+    const keptEvening: SavedEvening | null =
+      shift.phase === 'day_complete' && evening !== null && tally !== null
+        ? { ...evening, tally }
+        : null;
+    if (shift.phase === 'day_complete' && keptEvening === null) {
+      return;
+    }
+    store.write(
+      CAREER_KEY,
+      encodeSavedCareer({ seed, dayNumber: shift.dayNumber, career, evening: keptEvening }),
+    );
+  };
 
   const getSnapshot = (): GameSnapshot => ({
     locale,
@@ -144,6 +209,8 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
         offer: draftBlueprints(seed, shift.dayNumber, career),
         requisitioned: null,
       };
+      tally = tallyClosedDay(shift);
+      saveCareer();
     }
     return { snapshot: getSnapshot(), events: outcome.events };
   };
@@ -155,7 +222,9 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
   const beginDay = (dayNumber: number): SessionActionResult => {
     const outcome = startDay(dayNumber, seed, createLoadout(career.blueprints));
     evening = null;
+    tally = null;
     shift = outcome.state;
+    saveCareer();
     return { snapshot: getSnapshot(), events: outcome.events };
   };
 
@@ -163,14 +232,17 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     getSnapshot,
     toggleLocale: () => {
       locale = locale === 'en' ? 'ru' : 'en';
+      saveSettings();
       return getSnapshot();
     },
     toggleMute: () => {
       muted = !muted;
+      saveSettings();
       return getSnapshot();
     },
     setVolume: (nextVolume: number) => {
       volume = Math.max(0, Math.min(1, nextVolume));
+      saveSettings();
       return getSnapshot();
     },
     applyStroke: (fromX, fromY, toX, toY, speedNormalized, dragId) =>
@@ -201,6 +273,7 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
         if (next !== career) {
           career = next;
           evening = { ...evening, requisitioned: blueprint };
+          saveCareer();
         }
       }
       return { snapshot: getSnapshot(), events: [] };
