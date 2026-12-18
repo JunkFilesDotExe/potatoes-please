@@ -233,16 +233,11 @@ export function judgeCurrentTuber(
     return { state, events: [] };
   }
 
-  const judgment = evaluateTuberJudgment(
-    state.currentTuber,
-    decision,
-    state.directive,
-    {
-      priorConsecutivePasses: state.consecutivePasses,
-      priorConsecutiveMistakes: state.consecutiveMistakes,
-      payBonusPerCleanTuber: state.loadout.payBonusPerCleanTuber,
-    },
-  );
+  const judgment = evaluateTuberJudgment(state.currentTuber, decision, state.directive, {
+    priorConsecutivePasses: state.consecutivePasses,
+    priorConsecutiveMistakes: state.consecutiveMistakes,
+    payBonusPerCleanTuber: state.loadout.payBonusPerCleanTuber,
+  });
 
   const nextQuotaCompleted = state.quotaCompleted + (judgment.passed ? 1 : 0);
   const nextTubersJudged = state.tubersJudged + 1;
