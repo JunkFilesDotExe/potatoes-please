@@ -213,6 +213,24 @@ describe('line run', () => {
     expect(fingerprint(7 / 60)).toBe(whole);
   });
 
+  it('books every potato that reaches a bin before the run ends', () => {
+    const stations: StationKind[] = ['washer', 'drum', 'recirculator', 'corer', 'filter'];
+    let state = line(stations);
+    let delivered = 0;
+    for (let i = 0; i < 300; i += 1) {
+      const run = runLine(state, 0.1, context());
+      state = run.line;
+      delivered += run.deliveries.length;
+      state.graph.edges.forEach((edge, e) => {
+        const kind = state.graph.nodes[edge.to]?.kind;
+        if (kind === 'pot' || kind === 'chute') {
+          expect(state.belts[e]).toHaveLength(0);
+        }
+      });
+    }
+    expect(delivered).toBeGreaterThan(0);
+  });
+
   it('leaves the line state it was given as it was', () => {
     const stations: StationKind[] = ['washer', 'drum', 'recirculator', 'corer'];
     const start = runLine(line(stations), 6, context()).line;
