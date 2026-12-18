@@ -71,7 +71,7 @@ export interface GameSession {
   selectTool: (tool: ToolId) => SessionActionResult;
   judgeTuber: (decision: JudgmentDecision) => SessionActionResult;
   /** Buys a blueprint from tonight's offer; a no-op if it isn't allowed. */
-  requisition: (blueprint: BlueprintId) => GameSnapshot;
+  requisition: (blueprint: BlueprintId) => SessionActionResult;
   startNextDay: () => SessionActionResult;
   restartShiftOne: () => SessionActionResult;
   jumpToDay: (dayNumber: number) => SessionActionResult;
@@ -179,15 +179,14 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     selectTool: (tool) => advance(selectTool(shift, tool)),
     judgeTuber: (decision) => advance(judgeCurrentTuber(shift, decision)),
     requisition: (blueprint) => {
-      if (evening === null || evening.requisitioned !== null) {
-        return getSnapshot();
+      if (evening !== null && evening.requisitioned === null) {
+        const next = requisitionBlueprint(career, evening.offer, blueprint);
+        if (next !== career) {
+          career = next;
+          evening = { ...evening, requisitioned: blueprint };
+        }
       }
-      const next = requisitionBlueprint(career, evening.offer, blueprint);
-      if (next !== career) {
-        career = next;
-        evening = { ...evening, requisitioned: blueprint };
-      }
-      return getSnapshot();
+      return { snapshot: getSnapshot(), events: [] };
     },
     startNextDay: () => beginDay(shift.dayNumber + 1),
     restartShiftOne: () => {

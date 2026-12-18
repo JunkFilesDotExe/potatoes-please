@@ -261,12 +261,11 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             career={snapshot.career}
             text={text}
             onRequisition={(blueprint) => {
-              const before = snapshot.career;
-              const next = session.requisition(blueprint);
-              if (next.career !== before) {
+              const outcome = session.requisition(blueprint);
+              if (outcome.snapshot.career !== snapshot.career) {
                 audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
               }
-              setSnapshot(next);
+              applyAction(outcome, { bumpRevision: false });
             }}
             onNextDay={() => {
               applyAction(session.startNextDay(), { resetOverlays: true });

@@ -116,13 +116,12 @@ describe('createGameSession', () => {
     expect(evening?.ledger).toMatchObject({ net: 132, balanceBefore: 50, balanceAfter: 182 });
     expect(evening?.offer[0]).toBe('bourgeois_peeler');
 
-    const bought = session.requisition('bourgeois_peeler');
+    const bought = session.requisition('bourgeois_peeler').snapshot;
     expect(bought.career).toEqual({ balance: 122, blueprints: ['bourgeois_peeler'] });
     expect(bought.evening?.requisitioned).toBe('bourgeois_peeler');
     const second = evening?.offer[1];
-    if (second !== undefined) {
-      expect(session.requisition(second).career).toEqual(bought.career);
-    }
+    expect(second).toBeDefined();
+    expect(session.requisition(second ?? 'honed_knife').snapshot.career).toEqual(bought.career);
 
     const day3 = session.startNextDay();
     expect(day3.snapshot.shift.dayNumber).toBe(3);
