@@ -11,3 +11,8 @@ scratch/
 .scratch/
 .tmp/
 *.local.md
+tools/audio/*.wav
+tools/audio/export/
+tools/audio/sfx_wav/
+tools/audio/seam_tests/
+__pycache__/
