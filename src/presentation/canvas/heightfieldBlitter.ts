@@ -25,6 +25,8 @@ const OUTER_SKIN_COLORS: Readonly<Record<VarietyId, RGB>> = {
 
 const RED_INNER_SKIN: RGB = { r: 208, g: 112, b: 96 };
 const DIRT_COLOR: RGB = { r: 74, g: 52, b: 34 };
+/** Dry, dusty tone for thin mud at a patch's edge; thick mud keeps the dark wet tone. */
+const DUST_COLOR: RGB = { r: 118, g: 96, b: 72 };
 const EYE_COLOR: RGB = { r: 44, g: 24, b: 12 };
 const BRUISE_COLOR: RGB = { r: 104, g: 68, b: 64 };
 const SOLANINE_COLOR: RGB = { r: 112, g: 158, b: 58 };
@@ -154,12 +156,15 @@ export function createHeightfieldBlitter(): HeightfieldBlitter {
           }
 
           if (dirtDepth > 0) {
-            const dirtBlend = Math.min(0.92, 0.35 + dirtDepth / 18);
-            const dirtSpeck = (noise - 128) * 0.1;
+            // Thin mud at a patch's edge stays translucent so patches feather into the skin.
+            // Tuned to the generator's 3–22 mud depth range (`tuberGenerator.ts`).
+            const dirtBlend = Math.min(0.9, 0.12 + dirtDepth / 18);
+            const dirtSpeck = (noise - 128) * 0.14;
+            const baseTone = mixRgb(DUST_COLOR, DIRT_COLOR, dirtDepth / 16);
             const dirtTone: RGB = {
-              r: DIRT_COLOR.r + dirtSpeck,
-              g: DIRT_COLOR.g + dirtSpeck,
-              b: DIRT_COLOR.b + dirtSpeck,
+              r: baseTone.r + dirtSpeck,
+              g: baseTone.g + dirtSpeck,
+              b: baseTone.b + dirtSpeck,
             };
             color = mixRgb(color, dirtTone, dirtBlend);
           }

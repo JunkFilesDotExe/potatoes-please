@@ -1,4 +1,5 @@
 import { createSeededRng, nextSeededInt } from '../engine/prng';
+import { createMudField } from './mudNoise';
 import {
   allocateSideArrays,
   computeCoreHeightFloor,
@@ -157,6 +158,56 @@ function stampDefectCluster(
   }
 }
 
+/**
+ * Mud depth range. The board renderer's mud blend and tint are tuned to it, so change them together
+ * (`heightfieldBlitter.ts`).
+ */
+const MUD_MIN_DEPTH = 3;
+const MUD_MAX_DEPTH = 22;
+/** Per-cell jitter at patch edges, as a share of the density range above the cut-off. */
+const MUD_EDGE_GRAIN = 0.25;
+
+/**
+ * Covers about the requested share of the tuber's cells with mud, taking the densest cells of the
+ * noise field, so patches are thickest at their centres and thin out towards slightly ragged edges.
+ * `mudDensity` is negative outside the tuber; `grain` holds one seeded value in [0, 1) per cell.
+ * Returns the number of muddy cells.
+ */
+function applyMudPatches(
+  dirtDepth: Uint8Array,
+  mudDensity: Float32Array,
+  grain: Float32Array,
+  coverage: number,
+): number {
+  const inside = mudDensity.filter((density) => density >= 0).sort();
+  if (inside.length === 0 || coverage <= 0) {
+    return 0;
+  }
+  const thresholdIndex = Math.max(0, Math.min(inside.length - 1, Math.floor((1 - coverage) * inside.length)));
+  const threshold = inside[thresholdIndex] ?? 0;
+  const peak = inside[inside.length - 1] ?? 0;
+  const span = Math.max(1e-6, peak - threshold);
+
+  let muddyCells = 0;
+  for (let idx = 0; idx < mudDensity.length; idx += 1) {
+    const density = mudDensity[idx] ?? -1;
+    if (density < 0) {
+      continue;
+    }
+    // Jitter scales with the density range so low-coverage varieties keep solid patches, not specks.
+    const score = density + MUD_EDGE_GRAIN * span * ((grain[idx] ?? 0.5) - 0.5);
+    if (score < threshold) {
+      continue;
+    }
+    const t = Math.min(1, (score - threshold) / span);
+    // Ease out so depth climbs quickly from a thin rim to a solid core.
+    const thickness = Math.sqrt(t);
+    dirtDepth[idx] = clampByte(MUD_MIN_DEPTH + thickness * (MUD_MAX_DEPTH - MUD_MIN_DEPTH));
+    muddyCells += 1;
+  }
+  return muddyCells;
+}
+
 function buildSideBuffer(
   size: number,
   rng: () => number,
@@ -165,11 +216,11 @@ function buildSideBuffer(
   mirrorX: boolean,
 ): TuberSideBuffer {
   const arrays = allocateSideArrays(size);
-  const dirtPhaseA = rng() * Math.PI * 2;
-  const dirtPhaseB = rng() * Math.PI * 2;
+  const mudField = createMudField(rng);
+  const mudDensity = new Float32Array(size * size).fill(-1);
+  const mudGrain = new Float32Array(size * size);
   const lenticelThreshold = 0.94;
 
-  let initialDirtCells = 0;
   let initialSkinCells = 0;
   let initialFleshMass = 0;
 
@@ -196,22 +247,16 @@ function buildSideBuffer(
       arrays.skinDepth[idx] = clampByte(skinThickness);
       initialSkinCells += 1;
 
-      const dirtWave =
-        0.5 +
-        0.28 * Math.sin(nx * 14 + dirtPhaseA) * Math.cos(ny * 12 + dirtPhaseB) +
-        0.22 * Math.sin((nx + ny) * 20 - dirtPhaseA);
-      const dirtScore = dirtWave * 0.72 + rng() * 0.28;
-      if (dirtScore > 1 - spec.dirtCoverage) {
-        const dirtAmount = 8 + Math.floor(rng() * 14);
-        arrays.dirtDepth[idx] = clampByte(dirtAmount);
-        initialDirtCells += 1;
-      }
+      mudDensity[idx] = mudField(nx, ny);
+      mudGrain[idx] = rng();
 
       const baseSpeckle = 96 + Math.floor(rng() * 72);
       const isLenticel = rng() > lenticelThreshold;
       arrays.surfaceNoise[idx] = clampByte(isLenticel ? 32 + Math.floor(rng() * 44) : baseSpeckle);
     }
   }
+
+  const initialDirtCells = applyMudPatches(arrays.dirtDepth, mudDensity, mudGrain, spec.dirtCoverage);
 
   const gridScale = size / DEFAULT_TUBER_GRID_SIZE;
   const placedDefects: PlacedDefect[] = [];
