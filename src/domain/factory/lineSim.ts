@@ -1,6 +1,6 @@
 import { createSeededRng } from '../engine/prng';
 import { summarizeTuber } from '../potato/tuberMetrics';
-import type { TuberState } from '../potato/tuberBuffer';
+import { cloneTuber, type TuberState } from '../potato/tuberBuffer';
 import type { DirectiveSet } from '../rules/directives';
 import { coreTuber } from './eyeCorer';
 import { drumPeelTuber, soakTuber } from './prepStations';
@@ -78,17 +78,24 @@ function itemRng(ctx: LineContext, item: LineItem, salt: number): () => number {
   return createSeededRng(mixed >>> 0);
 }
 
+/** Works the potato on a copy, so a line state handed in is never changed behind its back. */
 function finishWork(kind: StationKind, item: LineItem, ctx: LineContext): LineItem {
   switch (kind) {
-    case 'washer':
-      soakTuber(item.tuber);
-      return item;
-    case 'drum':
-      drumPeelTuber(item.tuber);
-      return { ...item, drumPasses: item.drumPasses + 1 };
-    case 'corer':
-      coreTuber(item.tuber, itemRng(ctx, item, 0xc0de));
-      return item;
+    case 'washer': {
+      const tuber = cloneTuber(item.tuber);
+      soakTuber(tuber);
+      return { ...item, tuber };
+    }
+    case 'drum': {
+      const tuber = cloneTuber(item.tuber);
+      drumPeelTuber(tuber);
+      return { ...item, tuber, drumPasses: item.drumPasses + 1 };
+    }
+    case 'corer': {
+      const tuber = cloneTuber(item.tuber);
+      coreTuber(tuber, itemRng(ctx, item, 0xc0de));
+      return { ...item, tuber };
+    }
     case 'recirculator':
     case 'filter':
       return item;

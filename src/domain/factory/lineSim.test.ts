@@ -180,6 +180,20 @@ describe('line run', () => {
     expect(sliced.stations.map((s) => s.jammed)).toEqual(whole.line.stations.map((s) => s.jammed));
   });
 
+  it('leaves the line state it was given as it was', () => {
+    const stations: StationKind[] = ['washer', 'drum', 'recirculator', 'corer'];
+    const start = runLine(line(stations), 6, context()).line;
+    const skins = (state: LineState): number[] =>
+      state.belts.flat().map((item) => summarizeTuber(item.tuber).skinRemainingRatio);
+    const before = skins(start);
+    const first = runLine(start, 10, context());
+    expect(skins(start)).toEqual(before);
+    const again = runLine(start, 10, context());
+    expect(deskQueue(again.line).map((item) => item.index)).toEqual(
+      deskQueue(first.line).map((item) => item.index),
+    );
+  });
+
   it('jams the drum now and then and starts again once cleared', () => {
     const ctx = context(true);
     let state = line(['drum']);
