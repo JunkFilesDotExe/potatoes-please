@@ -39,6 +39,12 @@ export default tseslint.config(
         'fetch',
         'requestAnimationFrame',
         'HTMLCanvasElement',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
       ],
       'no-restricted-imports': [
         'error',
@@ -77,6 +83,12 @@ export default tseslint.config(
         'fetch',
         'requestAnimationFrame',
         'HTMLCanvasElement',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
       ],
       'no-restricted-imports': [
         'error',
@@ -107,7 +119,15 @@ export default tseslint.config(
       },
     },
     rules: {
-      'no-restricted-globals': ['error', 'process', 'Buffer', 'require', 'global'],
+      'no-restricted-globals': [
+        'error',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
+      ],
       'no-restricted-imports': [
         'error',
         {
@@ -129,7 +149,15 @@ export default tseslint.config(
       },
     },
     rules: {
-      'no-restricted-globals': ['error', 'process', 'Buffer', 'require', 'global'],
+      'no-restricted-globals': [
+        'error',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
+      ],
       'no-restricted-imports': [
         'error',
         {
