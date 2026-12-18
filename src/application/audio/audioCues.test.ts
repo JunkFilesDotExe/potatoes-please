@@ -107,7 +107,7 @@ describe('mapDomainEventsToAudioCues', () => {
       { kind: 'sfx', sfx: 'pot_plop', gain: 0.82 },
       { kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 },
       { kind: 'sfx', sfx: 'day_complete', gain: 0.9 },
-      { kind: 'music', track: 'track1_main_shift', action: 'duck_brief' },
+      { kind: 'music', action: 'duck_brief' },
     ]);
   });
 });

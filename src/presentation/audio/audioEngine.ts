@@ -12,9 +12,31 @@ const SFX_COOLDOWN_MS: Partial<Readonly<Record<SfxId, number>>> = {
   knife_gouge: 110,
 };
 
-const MUSIC_LOOP_DURATION_SEC: Readonly<Record<MusicTrackId, number>> = {
-  track1_main_shift: 2228211 / 44100,
+/**
+ * Exact loop lengths as rendered by `tools/audio`. Encoders pad the tail (AAC to a whole frame),
+ * so looping at the decoded buffer's end would play the padding and click at the seam.
+ */
+const MUSIC_SAMPLE_RATE = 44100;
+const MUSIC_LOOP_END_SAMPLE: Readonly<Record<MusicTrackId, number>> = {
+  track1_main_shift: 2228211,
+  track2_ministry: 2116800,
 };
+
+/** One-shot stem that lands with the draft slam and hands off on the beat to the Ministry loop. */
+const DRAFT_DROP_CLIP = 'track2_draft_drop';
+const DRAFT_DROP_END_SAMPLE = 529200;
+
+/** Clips the conscription transition needs at once, fetched after the first gesture. */
+const TRANSITION_CLIPS: readonly string[] = [
+  'door_knock',
+  'draft_slam',
+  DRAFT_DROP_CLIP,
+  'track2_ministry',
+];
+
+const MUSIC_GAIN = 0.42;
+const MUSIC_DUCKED_GAIN = 0.18;
+const SFX_GAIN = 0.85;
 
 function detectPreferredFormat(): AudioFormatExt {
   if (typeof document === 'undefined') {
@@ -42,7 +64,8 @@ export interface AudioEngine {
 }
 
 /**
- * Web Audio playback engine with mobile gesture unlock, OGG/M4A selection, and SFX throttling.
+ * Web Audio playback engine with mobile gesture unlock, OGG/M4A selection, SFX throttling,
+ * sample-accurate music loops, and the hard cut and drop handoff used by the conscription scene.
  */
 export function createAudioEngine(): AudioEngine {
   const format = detectPreferredFormat();
@@ -53,9 +76,9 @@ export function createAudioEngine(): AudioEngine {
   let muted = false;
   let volume = 0.75;
   let disposed = false;
-  let musicStarted = false;
-  let musicSource: AudioBufferSourceNode | null = null;
+  let musicSources: AudioBufferSourceNode[] = [];
   let activeMusicTrack: MusicTrackId | null = null;
+  let musicGeneration = 0;
   const bufferPromises = new Map<string, Promise<AudioBuffer | null>>();
   const lastSfxTimeMs = new Map<SfxId, number>();
 
@@ -75,8 +98,8 @@ export function createAudioEngine(): AudioEngine {
       sfxGain = ctx.createGain();
 
       masterGain.gain.value = muted ? 0 : volume;
-      musicGain.gain.value = 0.42;
-      sfxGain.gain.value = 0.85;
+      musicGain.gain.value = MUSIC_GAIN;
+      sfxGain.gain.value = SFX_GAIN;
 
       musicGain.connect(masterGain);
       sfxGain.connect(masterGain);
@@ -113,37 +136,75 @@ export function createAudioEngine(): AudioEngine {
     return promise;
   };
 
-  const startMusicLoop = (track: MusicTrackId): void => {
-    if (disposed || (musicStarted && activeMusicTrack === track)) {
-      return;
+  const stopMusic = (): void => {
+    musicGeneration += 1;
+    activeMusicTrack = null;
+    for (const source of musicSources) {
+      try {
+        source.stop();
+      } catch {
+        // Ignore a source that already ended.
+      }
     }
-    const audioCtx = ensureContext();
-    if (audioCtx === null || musicGain === null) {
-      return;
-    }
-    musicStarted = true;
-    activeMusicTrack = track;
+    musicSources = [];
+  };
 
-    void loadBuffer(track).then((buffer) => {
-      if (disposed || buffer === null || ctx === null || musicGain === null) {
-        return;
-      }
-      if (musicSource !== null) {
-        try {
-          musicSource.stop();
-        } catch {
-          // Ignore already stopped buffer source.
-        }
-      }
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
+  const createMusicSource = (buffer: AudioBuffer, loopTrack: MusicTrackId | null): AudioBufferSourceNode | null => {
+    if (ctx === null || musicGain === null) {
+      return null;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    if (loopTrack !== null) {
       source.loop = true;
       source.loopStart = 0;
-      source.loopEnd = Math.min(buffer.duration, MUSIC_LOOP_DURATION_SEC[track]);
-      source.connect(musicGain);
-      source.start(0);
-      musicSource = source;
+      source.loopEnd = Math.min(buffer.duration, MUSIC_LOOP_END_SAMPLE[loopTrack] / MUSIC_SAMPLE_RATE);
+    }
+    source.connect(musicGain);
+    musicSources.push(source);
+    return source;
+  };
+
+  const startMusicLoop = (track: MusicTrackId): void => {
+    if (disposed || activeMusicTrack === track || ensureContext() === null) {
+      return;
+    }
+    stopMusic();
+    activeMusicTrack = track;
+    const generation = musicGeneration;
+
+    void loadBuffer(track).then((buffer) => {
+      if (disposed || buffer === null || generation !== musicGeneration) {
+        return;
+      }
+      createMusicSource(buffer, track)?.start(0);
     });
+  };
+
+  const dropIntoMinistry = (): void => {
+    if (disposed || ensureContext() === null) {
+      return;
+    }
+    stopMusic();
+    activeMusicTrack = 'track2_ministry';
+    const generation = musicGeneration;
+
+    void Promise.all([loadBuffer(DRAFT_DROP_CLIP), loadBuffer('track2_ministry')]).then(([drop, loop]) => {
+      if (disposed || ctx === null || drop === null || loop === null || generation !== musicGeneration) {
+        return;
+      }
+      const dropStart = ctx.currentTime;
+      createMusicSource(drop, null)?.start(dropStart);
+      createMusicSource(loop, 'track2_ministry')?.start(dropStart + DRAFT_DROP_END_SAMPLE / MUSIC_SAMPLE_RATE);
+    });
+  };
+
+  const duckMusicBriefly = (): void => {
+    if (ctx === null || musicGain === null) {
+      return;
+    }
+    musicGain.gain.setTargetAtTime(MUSIC_DUCKED_GAIN, ctx.currentTime, 0.06);
+    musicGain.gain.setTargetAtTime(MUSIC_GAIN, ctx.currentTime + 1.1, 0.35);
   };
 
   const playSfx = (sfx: SfxId, gainValue: number): void => {
@@ -185,7 +246,9 @@ export function createAudioEngine(): AudioEngine {
     if (audioCtx.state === 'suspended') {
       void audioCtx.resume();
     }
-    startMusicLoop('track1_main_shift');
+    for (const clip of TRANSITION_CLIPS) {
+      void loadBuffer(clip);
+    }
   };
 
   const applyMasterGain = (): void => {
@@ -208,24 +271,27 @@ export function createAudioEngine(): AudioEngine {
       for (const cue of cues) {
         if (cue.kind === 'sfx') {
           playSfx(cue.sfx, cue.gain);
-        } else if (cue.action === 'ensure_playing') {
-          startMusicLoop(cue.track);
-        } else if (ctx !== null && musicGain !== null) {
-          musicGain.gain.setTargetAtTime(0.18, ctx.currentTime, 0.06);
-          musicGain.gain.setTargetAtTime(0.42, ctx.currentTime + 1.1, 0.35);
+          continue;
+        }
+        switch (cue.action) {
+          case 'ensure_playing':
+            startMusicLoop(cue.track);
+            break;
+          case 'duck_brief':
+            duckMusicBriefly();
+            break;
+          case 'hard_cut':
+            stopMusic();
+            break;
+          case 'drop_into_ministry':
+            dropIntoMinistry();
+            break;
         }
       }
     },
     dispose: () => {
+      stopMusic();
       disposed = true;
-      if (musicSource !== null) {
-        try {
-          musicSource.stop();
-        } catch {
-          // Ignore already stopped source during teardown.
-        }
-        musicSource = null;
-      }
       if (ctx !== null) {
         void ctx.close();
         ctx = null;

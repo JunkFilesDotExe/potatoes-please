@@ -39,6 +39,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     const engine = audioRef.current;
     const handleFirstGesture = (): void => {
       engine?.unlock();
+      engine?.dispatchCues([{ kind: 'music', action: 'ensure_playing', track: 'track1_main_shift' }]);
     };
     window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
     window.addEventListener('keydown', handleFirstGesture, { once: true });
