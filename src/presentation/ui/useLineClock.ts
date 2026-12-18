@@ -7,6 +7,8 @@ const MAX_FRAME_SECONDS = 0.25;
 
 /** How long a quiet moment may be put off before the prepared work runs anyway. */
 const IDLE_TIMEOUT_MS = 400;
+/** Without idle callbacks (Safari), the work waits this long so it doesn't land on every tick. */
+const IDLE_FALLBACK_MS = 300;
 
 /** The browser's idle callback where it has one, else a plain timer. */
 function whenIdle(work: () => void): () => void {
@@ -16,7 +18,7 @@ function whenIdle(work: () => void): () => void {
       window.cancelIdleCallback(handle);
     };
   }
-  const handle = window.setTimeout(work, 0);
+  const handle = window.setTimeout(work, IDLE_FALLBACK_MS);
   return () => {
     window.clearTimeout(handle);
   };
