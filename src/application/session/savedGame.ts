@@ -206,7 +206,10 @@ export function decodeSavedCareer(raw: string | null): SavedCareer | null {
     return { seed, dayNumber, career, evening: null };
   }
   const evening = readEvening(value.evening, seed, dayNumber, career);
-  return evening === null ? null : { seed, dayNumber, career, evening };
+  // The books for that day are already in the career, so a lost evening costs only its desk.
+  return evening === null
+    ? { seed, dayNumber: dayNumber + 1, career, evening: null }
+    : { seed, dayNumber, career, evening };
 }
 
 export function encodeSavedCareer(saved: SavedCareer): string {

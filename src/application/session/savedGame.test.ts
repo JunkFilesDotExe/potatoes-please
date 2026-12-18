@@ -82,29 +82,30 @@ describe('saved careers', () => {
     expect(decodeSavedCareer(withKit(['peeler_drum', 'recirculator']))).not.toBeNull();
   });
 
-  it("turns away an evening that doesn't add up", () => {
+  it("drops an evening that doesn't add up and keeps the career for the next morning", () => {
+    const nextMorning = (raw: string): void => {
+      const decoded = decodeSavedCareer(raw);
+      expect(decoded?.dayNumber).toBe(5);
+      expect(decoded?.evening).toBeNull();
+      expect(decoded?.career).toEqual((JSON.parse(raw) as { career: unknown }).career);
+    };
     const withEvening = (change: (evening: Record<string, unknown>) => void): string =>
       tamper((value) => {
         change(value.evening as Record<string, unknown>);
       });
-    expect(decodeSavedCareer(withEvening((e) => (e.requisitioned = 'peeler_drum')))).toBeNull();
+    nextMorning(withEvening((e) => (e.requisitioned = 'peeler_drum')));
     // Owned, but the Ministry wouldn't have offered an optical filter on day 4.
-    const offOffer = tamper((value) => {
-      value.career = { balance: 32, blueprints: ['soaking_tub', 'optical_filter'] };
-      (value.evening as Record<string, unknown>).requisitioned = 'optical_filter';
-    });
-    expect(decodeSavedCareer(offOffer)).toBeNull();
-    expect(
-      decodeSavedCareer(withEvening((e) => (e.tally = { ...tally, inspectorMood: 'smug' }))),
-    ).toBeNull();
-    expect(
-      decodeSavedCareer(withEvening((e) => (e.ledger = { ...ledger, net: 'lots' }))),
-    ).toBeNull();
-    expect(
-      decodeSavedCareer(withEvening((e) => (e.ledger = { ...ledger, dayNumber: 3 }))),
-    ).toBeNull();
-    expect(decodeSavedCareer(withEvening((e) => (e.tally = { quotaCompleted: 1 })))).toBeNull();
-    expect(decodeSavedCareer(withEvening((e) => (e.requisitioned = null)))).not.toBeNull();
+    nextMorning(
+      tamper((value) => {
+        value.career = { balance: 32, blueprints: ['soaking_tub', 'optical_filter'] };
+        (value.evening as Record<string, unknown>).requisitioned = 'optical_filter';
+      }),
+    );
+    nextMorning(withEvening((e) => (e.tally = { ...tally, inspectorMood: 'smug' })));
+    nextMorning(withEvening((e) => (e.ledger = { ...ledger, net: 'lots' })));
+    nextMorning(withEvening((e) => (e.ledger = { ...ledger, dayNumber: 3 })));
+    nextMorning(withEvening((e) => (e.tally = { quotaCompleted: 1 })));
+    expect(decodeSavedCareer(withEvening((e) => (e.requisitioned = null)))?.dayNumber).toBe(4);
   });
 });
 
