@@ -19,6 +19,7 @@ import {
   DESK_QUEUE_CAPACITY,
   filterPort,
   MAX_DRUM_PASSES,
+  routeItem,
   type StationKind,
 } from './productionLine';
 
@@ -75,6 +76,18 @@ describe('optical filter', () => {
     const contraband = generateTuber('green_contraband', 3);
     contraband.sides.front.skinDepth.fill(0);
     expect(filterPort(summarizeTuber(contraband), STRICT)).toBe('reject');
+  });
+
+  it('catches a green tuber by its tint even when nothing shows on it', () => {
+    const tuber = generateTuber('green_contraband', 3);
+    for (const side of [tuber.sides.front, tuber.sides.back]) {
+      side.dirtDepth.fill(0);
+      side.skinDepth.fill(0);
+      side.defectKind.fill(0);
+      side.defectDepth.fill(0);
+    }
+    expect(filterPort(summarizeTuber(tuber), STRICT)).not.toBe('reject');
+    expect(routeItem('filter', { index: 0, tuber, drumPasses: 0 }, STRICT)).toBe('reject');
   });
 });
 

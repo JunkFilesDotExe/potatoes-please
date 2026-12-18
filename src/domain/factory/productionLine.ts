@@ -123,6 +123,10 @@ export function filterPort(summary: TuberSummary, directive: DirectiveSet): Port
 /** Where a machine sends the potato it has just finished. */
 export function routeItem(kind: NodeKind, item: LineItem, directive: DirectiveSet): PortId {
   if (kind === 'filter') {
+    // A green tuber shows its tint through the flesh, so the filter catches it however clean.
+    if (directive.enforceSolanineBan && item.tuber.variety === 'green_contraband') {
+      return 'reject';
+    }
     return filterPort(summarizeTuber(item.tuber), directive);
   }
   if (kind === 'recirculator') {
