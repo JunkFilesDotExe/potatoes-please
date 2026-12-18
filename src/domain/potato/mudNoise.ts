@@ -5,7 +5,7 @@
 
 const LATTICE_SIZE = 16;
 const OCTAVES = 4;
-const BASE_FREQUENCY = 3.2;
+const BASE_FREQUENCY = 4;
 const WARP_STRENGTH = 0.22;
 
 type Lattice = Float32Array;

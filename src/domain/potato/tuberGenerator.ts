@@ -159,7 +159,7 @@ function stampDefectCluster(
 }
 
 const MUD_EDGE_GRAIN = 0.06;
-const MUD_MIN_DEPTH = 7;
+const MUD_MIN_DEPTH = 3;
 const MUD_MAX_DEPTH = 22;
 
 /**
@@ -189,7 +189,9 @@ function applyMudPatches(dirtDepth: Uint8Array, mudScores: Float32Array, coverag
     if (score < threshold) {
       continue;
     }
-    const thickness = Math.min(1, (score - threshold) / span);
+    const t = Math.min(1, (score - threshold) / span);
+    // Ease in so a patch thins out over a few cells instead of ending in a hard edge.
+    const thickness = Math.sqrt(t);
     dirtDepth[idx] = clampByte(MUD_MIN_DEPTH + thickness * (MUD_MAX_DEPTH - MUD_MIN_DEPTH));
     muddyCells += 1;
   }
