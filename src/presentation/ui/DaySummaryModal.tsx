@@ -80,7 +80,8 @@ export function DaySummaryModal({
     );
   }
 
-  const credits = (amount: number, sign: '+' | '-'): string => `${sign}${String(amount)}`;
+  const credits = (amount: number, sign: '+' | '-'): string =>
+    amount === 0 ? '0' : `${sign}${String(amount)}`;
   const lines: LedgerLine[] = [
     {
       label: text.quotaLabel,
