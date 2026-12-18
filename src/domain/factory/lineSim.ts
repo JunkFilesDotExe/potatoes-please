@@ -10,6 +10,7 @@ import {
   STATION_SECONDS,
   type LineGraph,
   type LineItem,
+  type PortId,
   type StationKind,
 } from './productionLine';
 
@@ -160,13 +161,18 @@ function stepOnce(
     }
 
     if (station.item !== null && station.finished) {
-      const port = routeItem(kind, station.item, ctx.directive);
-      const e = edges.findIndex((edge) => edge.from === id && edge.port === port);
-      const belt = line.belts[e];
-      const edge = edges[e];
-      if (belt !== undefined && edge !== undefined && belt.length < edge.capacity) {
-        belt.push(station.item);
-        station = IDLE;
+      const wanted = routeItem(kind, station.item, ctx.directive);
+      // A full loop back to the drum overflows down the line rather than lock the two up.
+      const ports: PortId[] = wanted === 'loop' ? ['loop', 'out'] : [wanted];
+      for (const port of ports) {
+        const e = edges.findIndex((edge) => edge.from === id && edge.port === port);
+        const belt = line.belts[e];
+        const edge = edges[e];
+        if (belt !== undefined && edge !== undefined && belt.length < edge.capacity) {
+          belt.push(station.item);
+          station = IDLE;
+          break;
+        }
       }
     }
 

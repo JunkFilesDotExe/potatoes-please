@@ -109,6 +109,21 @@ describe('line run', () => {
     }
   });
 
+  it('never locks the drum and the recirculator up while the desk keeps up', () => {
+    let state = line(['drum', 'recirculator']);
+    let lastIndex = 0;
+    for (let minute = 0; minute < 5; minute += 1) {
+      for (let s = 0; s < 60; s += 1) {
+        state = runLine(state, 1, context()).line;
+        while (deskQueue(state).length > 0) {
+          state = takeFromDesk(state).line;
+        }
+      }
+      expect(state.nextIndex).toBeGreaterThan(lastIndex);
+      lastIndex = state.nextIndex;
+    }
+  });
+
   it('lets the filter pot clean potatoes, chute visible contraband and pass the rest on', () => {
     const full = line(['washer', 'drum', 'recirculator', 'corer', 'filter']);
     const ctx = context();
