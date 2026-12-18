@@ -1,3 +1,4 @@
+import type { BlueprintId } from '../../domain/economy/blueprints';
 import type { DirectiveCode, InspectorKind, InspectorMood } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import type { TuberSide } from '../../domain/potato/tuberBuffer';
@@ -45,6 +46,24 @@ export interface LocalizedText {
     readonly stampAria: string;
     readonly stampedMark: string;
   };
+  /** The evening books and the requisition desk between Ministry days. */
+  readonly evening: {
+    readonly bonusLabel: string;
+    readonly bunkLabel: string;
+    readonly machinesLabel: string;
+    readonly balanceLabel: string;
+    readonly toDesk: string;
+    readonly deskHeading: string;
+    readonly deskLead: string;
+    readonly requisition: string;
+    readonly notEnough: string;
+    readonly issuedMark: string;
+    readonly skip: (nextDay: number) => string;
+    readonly kitHeading: string;
+  };
+  readonly blueprints: Readonly<
+    Record<BlueprintId, { readonly name: string; readonly effect: string; readonly flavor: string }>
+  >;
   readonly flipButton: string;
   readonly potButton: string;
   readonly chuteButton: string;
