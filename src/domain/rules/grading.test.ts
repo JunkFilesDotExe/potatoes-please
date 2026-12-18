@@ -110,6 +110,8 @@ describe('directives and grading', () => {
 
   it('keeps the kitchen to three potatoes and drafts the player only after it', () => {
     expect(getDayDirective(1).quotaTarget).toBe(3);
+    expect(getDayDirective(2).quotaTarget).toBe(10);
+    expect(getDayDirective(3).quotaTarget).toBe(14);
     expect(isConscriptionAfter(1)).toBe(true);
     expect(isConscriptionAfter(2)).toBe(false);
     expect(isConscriptionAfter(3)).toBe(false);
