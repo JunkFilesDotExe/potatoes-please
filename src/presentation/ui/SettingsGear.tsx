@@ -170,6 +170,8 @@ export function SettingsGear({
               type="button"
               class={`settings-btn settings-start-over${confirming ? ' is-confirming' : ''}`}
               data-testid="start-over"
+              // The visible prompt is spoken once, by the status line below.
+              aria-label={text.startOverLabel}
               onKeyDown={(event) => {
                 // A held Enter repeats clicks; only a fresh press counts.
                 if (event.repeat) {
