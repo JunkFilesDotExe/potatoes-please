@@ -685,6 +685,10 @@ body,
   color: var(--paper-ink);
 }
 
+.requisition-balance.is-negative strong {
+  color: var(--stamp-red);
+}
+
 .blueprint-list {
   display: grid;
   gap: 8px;

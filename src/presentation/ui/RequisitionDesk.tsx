@@ -48,7 +48,10 @@ export function RequisitionDesk({
           {text.evening.deskHeading}
         </h2>
         <p class="requisition-lead">{text.evening.deskLead}</p>
-        <p class="requisition-balance" aria-live="polite">
+        <p
+          class={`requisition-balance${career.balance < 0 ? ' is-negative' : ''}`}
+          aria-live="polite"
+        >
           {text.evening.balanceLabel}: <strong>{text.formatCredits(career.balance)}</strong>
         </p>
       </header>
