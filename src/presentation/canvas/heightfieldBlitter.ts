@@ -157,6 +157,7 @@ export function createHeightfieldBlitter(): HeightfieldBlitter {
 
           if (dirtDepth > 0) {
             // Thin mud at a patch's edge stays translucent so patches feather into the skin.
+            // Tuned to the generator's 3–22 mud depth range (`tuberGenerator.ts`).
             const dirtBlend = Math.min(0.9, 0.12 + dirtDepth / 18);
             const dirtSpeck = (noise - 128) * 0.14;
             const baseTone = mixRgb(DUST_COLOR, DIRT_COLOR, dirtDepth / 16);

@@ -1,10 +1,13 @@
 /**
- * Seeded, tileable value noise for organic mud patches. Domain-warped fractal noise gives soft,
- * irregular blotches instead of the regular bands that summed sine waves produce.
+ * Seeded value noise for organic mud patches. Domain-warped fractal noise gives soft, irregular
+ * blotches instead of the regular bands that summed sine waves produce.
  */
 
-const LATTICE_SIZE = 16;
-const OCTAVES = 4;
+/** Power of two, and large enough that even the finest octave never repeats across a tuber. */
+const LATTICE_SIZE = 64;
+const LATTICE_MASK = LATTICE_SIZE - 1;
+const DENSITY_OCTAVES = 3;
+const WARP_OCTAVES = 2;
 const BASE_FREQUENCY = 4;
 const WARP_STRENGTH = 0.22;
 
@@ -22,12 +25,8 @@ function smoothstep(t: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function wrap(i: number): number {
-  return ((i % LATTICE_SIZE) + LATTICE_SIZE) % LATTICE_SIZE;
-}
-
 function latticeAt(lattice: Lattice, x: number, y: number): number {
-  return lattice[wrap(y) * LATTICE_SIZE + wrap(x)] ?? 0;
+  return lattice[(y & LATTICE_MASK) * LATTICE_SIZE + (x & LATTICE_MASK)] ?? 0;
 }
 
 function valueNoise(lattice: Lattice, x: number, y: number): number {
@@ -40,12 +39,12 @@ function valueNoise(lattice: Lattice, x: number, y: number): number {
   return top * (1 - ty) + bottom * ty;
 }
 
-function fractalNoise(lattice: Lattice, x: number, y: number): number {
+function fractalNoise(lattice: Lattice, x: number, y: number, octaves: number): number {
   let sum = 0;
   let amplitude = 1;
   let frequency = 1;
   let norm = 0;
-  for (let octave = 0; octave < OCTAVES; octave += 1) {
+  for (let octave = 0; octave < octaves; octave += 1) {
     // Offset each octave so their lattice points don't line up.
     sum += amplitude * valueNoise(lattice, x * frequency + octave * 5.3, y * frequency + octave * 3.7);
     norm += amplitude;
@@ -65,8 +64,8 @@ export function createMudField(rng: () => number): MudField {
   return (nx, ny) => {
     const x = (nx + 0.5) * BASE_FREQUENCY;
     const y = (ny + 0.5) * BASE_FREQUENCY;
-    const wx = x + WARP_STRENGTH * BASE_FREQUENCY * (fractalNoise(warpX, x, y) - 0.5);
-    const wy = y + WARP_STRENGTH * BASE_FREQUENCY * (fractalNoise(warpY, x, y) - 0.5);
-    return fractalNoise(density, wx, wy);
+    const wx = x + WARP_STRENGTH * BASE_FREQUENCY * (fractalNoise(warpX, x, y, WARP_OCTAVES) - 0.5);
+    const wy = y + WARP_STRENGTH * BASE_FREQUENCY * (fractalNoise(warpY, x, y, WARP_OCTAVES) - 0.5);
+    return fractalNoise(density, wx, wy, DENSITY_OCTAVES);
   };
 }

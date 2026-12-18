@@ -158,39 +158,49 @@ function stampDefectCluster(
   }
 }
 
-const MUD_EDGE_GRAIN = 0.06;
+/**
+ * Mud depth range. The board renderer's mud blend and tint are tuned to it, so change them together
+ * (`heightfieldBlitter.ts`).
+ */
 const MUD_MIN_DEPTH = 3;
 const MUD_MAX_DEPTH = 22;
+/** Per-cell jitter at patch edges, as a share of the density range above the cut-off. */
+const MUD_EDGE_GRAIN = 0.25;
 
 /**
- * Covers the requested share of the tuber's cells with mud, taking the densest cells of the noise
- * field, so patches are thickest at their centres and thin out towards ragged edges.
+ * Covers about the requested share of the tuber's cells with mud, taking the densest cells of the
+ * noise field, so patches are thickest at their centres and thin out towards slightly ragged edges.
+ * `mudDensity` is negative outside the tuber; `grain` holds one seeded value in [0, 1) per cell.
  * Returns the number of muddy cells.
  */
-function applyMudPatches(dirtDepth: Uint8Array, mudScores: Float32Array, coverage: number): number {
-  const insideScores: number[] = [];
-  for (const score of mudScores) {
-    if (score >= 0) {
-      insideScores.push(score);
-    }
-  }
-  if (insideScores.length === 0 || coverage <= 0) {
+function applyMudPatches(
+  dirtDepth: Uint8Array,
+  mudDensity: Float32Array,
+  grain: Float32Array,
+  coverage: number,
+): number {
+  const inside = mudDensity.filter((density) => density >= 0).sort();
+  if (inside.length === 0 || coverage <= 0) {
     return 0;
   }
-  insideScores.sort((a, b) => a - b);
-  const thresholdIndex = Math.min(insideScores.length - 1, Math.floor((1 - coverage) * insideScores.length));
-  const threshold = insideScores[thresholdIndex] ?? 1;
-  const peak = insideScores[insideScores.length - 1] ?? 1;
+  const thresholdIndex = Math.max(0, Math.min(inside.length - 1, Math.floor((1 - coverage) * inside.length)));
+  const threshold = inside[thresholdIndex] ?? 0;
+  const peak = inside[inside.length - 1] ?? 0;
   const span = Math.max(1e-6, peak - threshold);
 
   let muddyCells = 0;
-  for (let idx = 0; idx < mudScores.length; idx += 1) {
-    const score = mudScores[idx] ?? -1;
+  for (let idx = 0; idx < mudDensity.length; idx += 1) {
+    const density = mudDensity[idx] ?? -1;
+    if (density < 0) {
+      continue;
+    }
+    // Jitter scales with the density range so low-coverage varieties keep solid patches, not specks.
+    const score = density + MUD_EDGE_GRAIN * span * ((grain[idx] ?? 0.5) - 0.5);
     if (score < threshold) {
       continue;
     }
     const t = Math.min(1, (score - threshold) / span);
-    // Ease in so a patch thins out over a few cells instead of ending in a hard edge.
+    // Ease out so depth climbs quickly from a thin rim to a solid core.
     const thickness = Math.sqrt(t);
     dirtDepth[idx] = clampByte(MUD_MIN_DEPTH + thickness * (MUD_MAX_DEPTH - MUD_MIN_DEPTH));
     muddyCells += 1;
@@ -207,7 +217,8 @@ function buildSideBuffer(
 ): TuberSideBuffer {
   const arrays = allocateSideArrays(size);
   const mudField = createMudField(rng);
-  const mudScores = new Float32Array(size * size).fill(-1);
+  const mudDensity = new Float32Array(size * size).fill(-1);
+  const mudGrain = new Float32Array(size * size);
   const lenticelThreshold = 0.94;
 
   let initialSkinCells = 0;
@@ -236,8 +247,8 @@ function buildSideBuffer(
       arrays.skinDepth[idx] = clampByte(skinThickness);
       initialSkinCells += 1;
 
-      // A little per-cell grain roughens the patch edges.
-      mudScores[idx] = mudField(nx, ny) + MUD_EDGE_GRAIN * rng();
+      mudDensity[idx] = mudField(nx, ny);
+      mudGrain[idx] = rng();
 
       const baseSpeckle = 96 + Math.floor(rng() * 72);
       const isLenticel = rng() > lenticelThreshold;
@@ -245,7 +256,7 @@ function buildSideBuffer(
     }
   }
 
-  const initialDirtCells = applyMudPatches(arrays.dirtDepth, mudScores, spec.dirtCoverage);
+  const initialDirtCells = applyMudPatches(arrays.dirtDepth, mudDensity, mudGrain, spec.dirtCoverage);
 
   const gridScale = size / DEFAULT_TUBER_GRID_SIZE;
   const placedDefects: PlacedDefect[] = [];
