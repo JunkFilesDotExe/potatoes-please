@@ -1,9 +1,6 @@
 /** The two encodings every clip ships in; a browser plays one of them. */
 export type AudioFormat = 'ogg' | 'm4a';
 
-/** Every cache this game opens starts with this, so it never touches another site's caches. */
-export const CACHE_PREFIX = 'potatoes-';
-
 /** What the page sends the worker once it knows which encoding this browser plays. */
 export interface CacheAudioMessage {
   readonly type: 'cache-audio';
@@ -23,6 +20,14 @@ export function readCacheAudioMessage(data: unknown): AudioFormat | null {
   return type === 'cache-audio' && (format === 'ogg' || format === 'm4a') ? format : null;
 }
 
+/**
+ * The start of every cache name for one copy of the game. It carries the worker's scope, so two
+ * copies on the same site (another folder, a fork) never drop each other's caches.
+ */
+export function cachePrefixFor(scope: string): string {
+  return `potatoes:${scope}:`;
+}
+
 export function isAudioPath(path: string): boolean {
   return path.startsWith('audio/');
 }
@@ -32,7 +37,11 @@ export function audioForFormat(paths: readonly string[], format: AudioFormat): r
   return paths.filter((path) => isAudioPath(path) && path.endsWith(`.${format}`));
 }
 
-/** This game's caches from older versions, to drop once a new version takes over. */
-export function staleCaches(names: readonly string[], keep: readonly string[]): readonly string[] {
-  return names.filter((name) => name.startsWith(CACHE_PREFIX) && !keep.includes(name));
+/** This copy's caches from older versions, to drop once a new version takes over. */
+export function staleCaches(
+  names: readonly string[],
+  prefix: string,
+  keep: readonly string[],
+): readonly string[] {
+  return names.filter((name) => name.startsWith(prefix) && !keep.includes(name));
 }

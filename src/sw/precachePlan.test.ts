@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   audioForFormat,
   cacheAudioMessage,
+  cachePrefixFor,
   readCacheAudioMessage,
   staleCaches,
 } from './precachePlan';
@@ -13,10 +14,12 @@ describe('precache plan', () => {
     expect(audioForFormat(paths, 'm4a')).toEqual(['audio/knock.m4a']);
   });
 
-  it("drops only this game's old caches", () => {
-    const names = ['potatoes-shell-a', 'potatoes-shell-b', 'potatoes-audio-1', 'other-app-cache'];
-    expect(staleCaches(names, ['potatoes-shell-b', 'potatoes-audio-1'])).toEqual([
-      'potatoes-shell-a',
+  it("drops only this copy's old caches, never another copy's or another site's", () => {
+    const mine = cachePrefixFor('https://user.example/game/');
+    const fork = cachePrefixFor('https://user.example/game-fork/');
+    const names = [`${mine}shell-a`, `${mine}shell-b`, `${mine}audio-1`, `${fork}shell-a`, 'other'];
+    expect(staleCaches(names, mine, [`${mine}shell-b`, `${mine}audio-1`])).toEqual([
+      `${mine}shell-a`,
     ]);
   });
 

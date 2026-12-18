@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import {
   audioForFormat,
-  CACHE_PREFIX,
+  cachePrefixFor,
   isAudioPath,
   readCacheAudioMessage,
   staleCaches,
@@ -15,11 +15,13 @@ declare const __SW_SHELL_VERSION__: string;
 declare const __SW_AUDIO_VERSION__: string;
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
-const SHELL_CACHE = `${CACHE_PREFIX}shell-${__SW_SHELL_VERSION__}`;
-const AUDIO_CACHE = `${CACHE_PREFIX}audio-${__SW_AUDIO_VERSION__}`;
+const { scope } = worker.registration;
+const prefix = cachePrefixFor(scope);
+const SHELL_CACHE = `${prefix}shell-${__SW_SHELL_VERSION__}`;
+const AUDIO_CACHE = `${prefix}audio-${__SW_AUDIO_VERSION__}`;
 
 function scoped(path: string): string {
-  return new URL(path, worker.registration.scope).href;
+  return new URL(path, scope).href;
 }
 
 /** The page, scripts, styles, manifest and icons, so the game opens with no network at all. */
@@ -74,7 +76,7 @@ worker.addEventListener('activate', (event) => {
     (async () => {
       const names = await caches.keys();
       await Promise.all(
-        staleCaches(names, [SHELL_CACHE, AUDIO_CACHE]).map((name) => caches.delete(name)),
+        staleCaches(names, prefix, [SHELL_CACHE, AUDIO_CACHE]).map((name) => caches.delete(name)),
       );
       await worker.clients.claim();
     })(),
@@ -90,7 +92,6 @@ worker.addEventListener('message', (event) => {
 
 worker.addEventListener('fetch', (event) => {
   const { request } = event;
-  const { scope } = worker.registration;
   if (request.method !== 'GET' || !request.url.startsWith(scope)) {
     return;
   }
