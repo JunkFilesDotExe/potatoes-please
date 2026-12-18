@@ -100,22 +100,43 @@ describe('createGameSession', () => {
     completeCurrentDay(session);
     expect(session.getSnapshot().shift.phase).toBe('day_complete');
 
+    // The kitchen day's books close quietly: Babushka's 3 × 10 plus a spotless bonus of 2 × 10.
+    expect(session.getSnapshot().evening?.ledger.balanceAfter).toBe(50);
+    expect(session.getSnapshot().evening?.offer).toEqual([]);
+
     const day2 = session.startNextDay();
     expect(day2.snapshot.shift.dayNumber).toBe(2);
     expect(day2.snapshot.shift.directive.inspector).toBe('ministry');
-    expect(session.selectTool('bourgeois_peeler').snapshot.shift.activeTool).toBe(
-      'bourgeois_peeler',
-    );
+    expect(day2.snapshot.evening).toBeNull();
+    expect(session.selectTool('bourgeois_peeler').events).toEqual([]);
 
     completeCurrentDay(session);
+    const evening = session.getSnapshot().evening;
+    // 10 × 12 pay, 2 × 12 spotless bonus, 12 for the bunk.
+    expect(evening?.ledger).toMatchObject({ net: 132, balanceBefore: 50, balanceAfter: 182 });
+    expect(evening?.offer[0]).toBe('bourgeois_peeler');
+
+    const bought = session.requisition('bourgeois_peeler');
+    expect(bought.career).toEqual({ balance: 122, blueprints: ['bourgeois_peeler'] });
+    expect(bought.evening?.requisitioned).toBe('bourgeois_peeler');
+    const second = evening?.offer[1];
+    if (second !== undefined) {
+      expect(session.requisition(second).career).toEqual(bought.career);
+    }
+
     const day3 = session.startNextDay();
     expect(day3.snapshot.shift.dayNumber).toBe(3);
     expect(day3.snapshot.shift.directive.maxFleshWasteRatio).not.toBeNull();
+    expect(session.selectTool('bourgeois_peeler').snapshot.shift.activeTool).toBe(
+      'bourgeois_peeler',
+    );
 
     const restarted = session.restartShiftOne();
     expect(restarted.snapshot.shift.dayNumber).toBe(1);
     expect(restarted.snapshot.shift.activeTool).toBe('paring_knife');
     expect(restarted.snapshot.shift.quotaCompleted).toBe(0);
+    expect(restarted.snapshot.career).toEqual({ balance: 0, blueprints: [] });
+    expect(restarted.snapshot.shift.availableTools).toEqual(['paring_knife']);
   });
 
   it('applies strokes, flips tuber, and issues citations on false reject', () => {
