@@ -1,3 +1,4 @@
+import { SHOCK_WORKER_PAY_BONUS } from '../../domain/economy/blueprints';
 import type { InspectorKind } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import {
@@ -86,38 +87,40 @@ export const EN_MESSAGES: LocalizedText = {
     stampedMark: 'ACKNOWLEDGED',
   },
   evening: {
-    bonusLabel: 'Spotless bonus',
-    bunkLabel: 'Bunk & canteen',
-    machinesLabel: 'Machine upkeep',
-    balanceLabel: 'On the books',
+    bonusLabel: 'Spotless Bonus',
+    bunkLabel: 'Bunk & Canteen',
+    machinesLabel: 'Machine Upkeep',
+    carriedLabel: 'Carried Over',
+    balanceLabel: 'On the Books',
     toDesk: 'To the requisition desk',
     deskHeading: 'Requisition Desk',
-    deskLead: 'One blueprint per evening, paid from your books.',
+    deskLead: 'One requisition per evening, charged to your account.',
     requisition: 'Requisition',
     notEnough: 'Not enough on the books',
+    onePerEvening: 'One per evening',
     issuedMark: 'ISSUED',
     skip: (nextDay) => `Save the money, start Day ${String(nextDay)}`,
-    kitHeading: 'Your kit',
+    kitHeading: 'Your Kit',
   },
   blueprints: {
     bourgeois_peeler: {
       name: 'Bourgeois Y-Peeler',
       effect: 'Strips skin without touching the flesh. Can’t dig out eyes.',
-      flavor: 'Confiscated from a dacha. Handle with ideological care.',
+      flavor: 'Confiscated from a dacha. Handle with ideological caution.',
     },
     honed_knife: {
       name: 'Honed Paring Knife',
-      effect: 'A wider, keener edge. Hurried strokes nick half as much flesh.',
+      effect: 'A keener edge shaves less flesh. Hurried strokes nick half as deep.',
       flavor: 'Sharpened on the canteen steps by a retired machinist.',
     },
     inspection_lamp: {
       name: 'Inspection Lamp',
-      effect: 'Hidden eyes and bruises show faintly through the skin.',
+      effect: 'Hidden eyes, bruises and green patches show faintly through the skin.',
       flavor: 'Forty watts of state vigilance.',
     },
     shock_worker_badge: {
       name: 'Shock Worker Badge',
-      effect: '+3 credits for every clean potato.',
+      effect: `+${formatCredits('en', SHOCK_WORKER_PAY_BONUS)} for every clean potato.`,
       flavor: 'Pinned on in a two-minute ceremony. Do not lose it.',
     },
   },
@@ -145,7 +148,7 @@ export const EN_MESSAGES: LocalizedText = {
   ruleToolHint: (peelerUnlocked: boolean) =>
     peelerUnlocked
       ? 'Y-Peeler spares flesh; switch to Knife to dig deep eyes.'
-      : 'Paring Knife only today. Fast strokes shave deeper flesh.',
+      : 'Paring Knife only. Fast strokes shave deeper flesh.',
   startNextDay: (nextDay: number) => `Start Day ${String(nextDay)}`,
   passBanner: (payDelta: number) => `Accepted (+${String(payDelta)})`,
   citationHeader: (inspector) =>

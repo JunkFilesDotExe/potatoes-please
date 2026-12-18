@@ -1,3 +1,4 @@
+import { SHOCK_WORKER_PAY_BONUS } from '../../domain/economy/blueprints';
 import type { InspectorKind } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import {
@@ -89,35 +90,37 @@ export const RU_MESSAGES: LocalizedText = {
     bonusLabel: 'Премия за чистую смену',
     bunkLabel: 'Койка и столовая',
     machinesLabel: 'Обслуживание машин',
+    carriedLabel: 'Остаток с прошлого дня',
     balanceLabel: 'На счету',
     toDesk: 'К окну снабжения',
     deskHeading: 'Окно снабжения',
-    deskLead: 'Один чертёж за вечер, за ваш счёт.',
+    deskLead: 'Одна заявка за вечер, за ваш счёт.',
     requisition: 'Выписать',
-    notEnough: 'Не хватает на счету',
+    notEnough: 'Не хватает средств',
+    onePerEvening: 'Только одна заявка',
     issuedMark: 'ВЫДАНО',
-    skip: (nextDay) => `Отложить деньги, начать день ${String(nextDay)}`,
+    skip: (nextDay) => `Ничего не брать, начать день ${String(nextDay)}`,
     kitHeading: 'Ваше снаряжение',
   },
   blueprints: {
     bourgeois_peeler: {
       name: 'Буржуйская овощечистка',
       effect: 'Снимает кожуру, не задевая мякоть. Глазки не выковыривает.',
-      flavor: 'Изъята на даче. Обращаться идейно бережно.',
+      flavor: 'Изъята на даче. Обращаться с идеологической осторожностью.',
     },
     honed_knife: {
       name: 'Наточенный нож',
-      effect: 'Шире и острее. Торопливый взмах срезает вдвое меньше мякоти.',
-      flavor: 'Наточен на ступеньках столовой бывшим слесарем.',
+      effect: 'Острее и снимает меньше мякоти. Торопливый взмах ранит её вдвое меньше.',
+      flavor: 'Точил отставной слесарь на ступеньках столовой.',
     },
     inspection_lamp: {
-      name: 'Лампа досмотра',
-      effect: 'Скрытые глазки и пятна слегка проступают сквозь кожуру.',
+      name: 'Контрольная лампа',
+      effect: 'Скрытые глазки, пятна и зелень слегка проступают сквозь кожуру.',
       flavor: 'Сорок ватт государственной бдительности.',
     },
     shock_worker_badge: {
       name: 'Значок ударника',
-      effect: '+3 кредита за каждую чистую картофелину.',
+      effect: `+${formatCredits('ru', SHOCK_WORKER_PAY_BONUS)} за каждую чистую картофелину.`,
       flavor: 'Вручён на двухминутной церемонии. Не потеряйте.',
     },
   },
@@ -145,7 +148,7 @@ export const RU_MESSAGES: LocalizedText = {
   ruleToolHint: (peelerUnlocked: boolean) =>
     peelerUnlocked
       ? 'Овощечистка бережёт мякоть, но глубокие глазки вырезает только нож.'
-      : 'Пока только нож: резкие взмахи срезают лишнюю мякоть.',
+      : 'Только нож: резкие взмахи срезают лишнюю мякоть.',
   startNextDay: (nextDay: number) => `Начать день ${String(nextDay)}`,
   passBanner: (payDelta: number) => `Принято (+${String(payDelta)})`,
   citationHeader: (inspector) =>
