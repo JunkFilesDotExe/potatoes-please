@@ -2,7 +2,12 @@ import type { VarietyId } from '../potato/variety';
 import type { ToolId } from '../tools/peelTool';
 
 export type InspectorKind = 'babushka' | 'ministry';
-export type DirectiveCode = 'clean_skin' | 'buried_eyes' | 'strict_audit';
+export type DirectiveCode =
+  | 'clean_skin'
+  | 'buried_eyes'
+  | 'strict_audit'
+  | 'export_grade'
+  | 'five_year_plan';
 export type InspectorMood = 'approving' | 'unimpressed' | 'suspicious' | 'furious';
 
 export interface DirectiveSet {
@@ -75,6 +80,31 @@ const DAY_THREE_PLUS_DIRECTIVE: DirectiveTemplate = {
   contrabandPenalty: 18,
 };
 
+/** From day 8 the Ministry wants export grade: less skin and less flesh lost, at better pay. */
+const EXPORT_GRADE_DIRECTIVE: DirectiveTemplate = {
+  ...DAY_THREE_PLUS_DIRECTIVE,
+  code: 'export_grade',
+  maxSkinRemainingRatio: 0.025,
+  maxFleshWasteRatio: 0.18,
+  payPerCleanTuber: 18,
+  penaltyPerCitation: 10,
+  contrabandPenalty: 22,
+};
+
+/** From day 11 the Five-Year Plan squeezes waste and mud further still. */
+const FIVE_YEAR_PLAN_DIRECTIVE: DirectiveTemplate = {
+  ...EXPORT_GRADE_DIRECTIVE,
+  code: 'five_year_plan',
+  maxDirtRemainingRatio: 0.03,
+  maxFleshWasteRatio: 0.15,
+  payPerCleanTuber: 20,
+  penaltyPerCitation: 12,
+  contrabandPenalty: 26,
+};
+
+const EXPORT_GRADE_FIRST_DAY = 8;
+const FIVE_YEAR_PLAN_FIRST_DAY = 11;
+
 /** Babushka's kitchen is a short warm-up: three potatoes, then the knock at the door. */
 const DAY_ONE_QUOTA = 3;
 
@@ -83,8 +113,20 @@ export const LINE_SHIFT_FIRST_DAY = 6;
 /** A line shift lasts this many seconds of real time: eight hours on the canteen clock. */
 export const LINE_SHIFT_SECONDS = 360;
 
+/** The first line shift's quota; each later day adds a few, up to what a full line can manage. */
+const LINE_SHIFT_FIRST_QUOTA = 24;
+const LINE_SHIFT_QUOTA_STEP = 3;
+const LINE_SHIFT_QUOTA_CAP = 45;
+
 function quotaForDay(dayNumber: number): number {
-  return dayNumber === 1 ? DAY_ONE_QUOTA : 6 + (dayNumber - 1) * 4;
+  if (dayNumber === 1) {
+    return DAY_ONE_QUOTA;
+  }
+  if (dayNumber < LINE_SHIFT_FIRST_DAY) {
+    return 6 + (dayNumber - 1) * 4;
+  }
+  const lineDays = dayNumber - LINE_SHIFT_FIRST_DAY;
+  return Math.min(LINE_SHIFT_QUOTA_CAP, LINE_SHIFT_FIRST_QUOTA + lineDays * LINE_SHIFT_QUOTA_STEP);
 }
 
 /**
@@ -101,6 +143,12 @@ export function getDayDirective(dayNumber: number): DirectiveSet {
   }
   if (normalizedDay === 2) {
     return { ...base, ...DAY_TWO_DIRECTIVE };
+  }
+  if (normalizedDay >= FIVE_YEAR_PLAN_FIRST_DAY) {
+    return { ...base, ...FIVE_YEAR_PLAN_DIRECTIVE };
+  }
+  if (normalizedDay >= EXPORT_GRADE_FIRST_DAY) {
+    return { ...base, ...EXPORT_GRADE_DIRECTIVE };
   }
   return { ...base, ...DAY_THREE_PLUS_DIRECTIVE };
 }

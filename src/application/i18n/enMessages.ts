@@ -230,6 +230,8 @@ export const EN_MESSAGES: LocalizedText = {
     clean_skin: 'Strip every scrap of skin cleanly. Check both sides before the pot.',
     buried_eyes: 'Dig out all dark eyes and bruises. Send green tubers to the reject chute.',
     strict_audit: 'Zero eyes, zero green contraband, and keep wasted flesh under the cap.',
+    export_grade: 'Export grade: no eyes, no green, barely any skin, and even less flesh wasted.',
+    five_year_plan: 'The Five-Year Plan: export grade with less mud and less waste than ever.',
   },
   varietyNames: {
     young_yellow: 'Young Yellow',

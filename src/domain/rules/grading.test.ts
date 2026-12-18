@@ -118,6 +118,20 @@ describe('directives and grading', () => {
     expect(isConscriptionAfter(3)).toBe(false);
   });
 
+  it('raises line shift quotas to a cap and tightens the rules on later days', () => {
+    const quotas = [6, 7, 8, 13, 14, 30].map((day) => getDayDirective(day).quotaTarget);
+    expect(quotas).toEqual([24, 27, 30, 45, 45, 45]);
+    expect(getDayDirective(7).code).toBe('strict_audit');
+    const exportGrade = getDayDirective(8);
+    const plan = getDayDirective(11);
+    expect(exportGrade.code).toBe('export_grade');
+    expect(plan.code).toBe('five_year_plan');
+    expect(getDayDirective(40).code).toBe('five_year_plan');
+    expect(exportGrade.maxFleshWasteRatio).toBeLessThan(getDayDirective(7).maxFleshWasteRatio ?? 1);
+    expect(plan.maxFleshWasteRatio).toBeLessThan(exportGrade.maxFleshWasteRatio ?? 1);
+    expect(plan.payPerCleanTuber).toBeGreaterThan(exportGrade.payPerCleanTuber);
+  });
+
   it('passes clean tubers in the pot and shifts mood to approving on streaks', () => {
     const day1 = getDayDirective(1);
     const cleanTuber = buildControlledTuber('young_yellow');
