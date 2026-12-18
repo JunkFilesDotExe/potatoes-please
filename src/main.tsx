@@ -1,6 +1,8 @@
 import { render } from 'preact';
 import { resolveLocale } from './application/session/gameSession';
+import { detectPreferredFormat } from './presentation/audio/audioEngine';
 import { createBrowserStore } from './presentation/browserStore';
+import { registerServiceWorker } from './presentation/pwa/registerServiceWorker';
 import './presentation/styles/app.css';
 import { App } from './presentation/ui/App';
 
@@ -18,3 +20,4 @@ const devMode =
 const store = createBrowserStore(devMode ? 'dev:' : '');
 
 render(<App initialLocale={initialLocale} devMode={devMode} store={store} />, rootElement);
+registerServiceWorker(detectPreferredFormat());

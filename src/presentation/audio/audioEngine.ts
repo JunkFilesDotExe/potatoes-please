@@ -39,7 +39,8 @@ const MUSIC_GAIN = 0.42;
 const MUSIC_DUCKED_GAIN = 0.18;
 const SFX_GAIN = 0.85;
 
-function detectPreferredFormat(): AudioFormatExt {
+/** The encoding this browser plays: Vorbis where it can, AAC otherwise. */
+export function detectPreferredFormat(): AudioFormatExt {
   if (typeof document === 'undefined') {
     return 'ogg';
   }
