@@ -1801,4 +1801,9 @@ body[data-room] #app {
     width: 25px;
     height: 25px;
   }
+
+  .line-jam-tag {
+    font-size: 0.42rem;
+    letter-spacing: 0;
+  }
 }
