@@ -145,6 +145,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           tuberRevision={tuberRevision}
           tuberVisible={shift.phase === 'active'}
           surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
+          lampLit={shift.loadout.inspectionLamp}
           activeTool={shift.activeTool}
           hintText={hintText}
           disabled={deskBusy}

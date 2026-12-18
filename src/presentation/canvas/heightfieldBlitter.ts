@@ -30,6 +30,8 @@ const DUST_COLOR: RGB = { r: 118, g: 96, b: 72 };
 const EYE_COLOR: RGB = { r: 44, g: 24, b: 12 };
 const BRUISE_COLOR: RGB = { r: 104, g: 68, b: 64 };
 const SOLANINE_COLOR: RGB = { r: 112, g: 158, b: 58 };
+/** How strongly a defect under the skin shows through under the inspection lamp. */
+const LAMP_SHOW_THROUGH = 0.34;
 
 function clampByte(value: number): number {
   if (value <= 0) {
@@ -50,8 +52,23 @@ function mixRgb(a: RGB, b: RGB, t: number): RGB {
   };
 }
 
+/** Under the inspection lamp, a buried eye, bruise or green patch darkens the skin above it. */
+function showThroughSkin(skin: RGB, side: TuberSideBuffer, idx: number): RGB {
+  const defectKind = side.defectKind[idx] ?? DEFECT_KIND.None;
+  if (defectKind === DEFECT_KIND.None || (side.defectDepth[idx] ?? 0) === 0) {
+    return skin;
+  }
+  const tone =
+    defectKind === DEFECT_KIND.Eye
+      ? EYE_COLOR
+      : defectKind === DEFECT_KIND.Bruise
+        ? BRUISE_COLOR
+        : SOLANINE_COLOR;
+  return mixRgb(skin, tone, LAMP_SHOW_THROUGH);
+}
+
 export interface HeightfieldBlitter {
-  blitToCanvas: (side: TuberSideBuffer, variety: VarietyId) => HTMLCanvasElement;
+  blitToCanvas: (side: TuberSideBuffer, variety: VarietyId, lampLit?: boolean) => HTMLCanvasElement;
 }
 
 /**
@@ -64,7 +81,11 @@ export function createHeightfieldBlitter(): HeightfieldBlitter {
   let cachedSize = 0;
 
   return {
-    blitToCanvas: (side: TuberSideBuffer, variety: VarietyId): HTMLCanvasElement => {
+    blitToCanvas: (
+      side: TuberSideBuffer,
+      variety: VarietyId,
+      lampLit = false,
+    ): HTMLCanvasElement => {
       if (offCtx === null) {
         return offscreen;
       }
@@ -130,6 +151,9 @@ export function createHeightfieldBlitter(): HeightfieldBlitter {
               g: activeSkin.g + camoFactor * 0.85,
               b: activeSkin.b + camoFactor * 0.7,
             };
+            if (lampLit) {
+              color = showThroughSkin(color, side, idx);
+            }
           } else {
             const fleshGrain = (noise - 128) * 0.04;
             const gougeShade = Math.min(18, cutAmount * 0.25);
