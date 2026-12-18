@@ -309,6 +309,13 @@ body,
   gap: 3px 7px;
 }
 
+.clipboard-count {
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .tally-group {
   display: inline-flex;
   gap: 2px;
