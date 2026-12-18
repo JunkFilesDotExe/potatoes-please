@@ -17,4 +17,16 @@ describe('reopenClosedDay', () => {
     expect(tallyClosedDay(reopened)).toEqual(tally);
     expect(judgeCurrentTuber(reopened, 'pot').state).toBe(reopened);
   });
+
+  it('keeps what the line sorted on a line shift', () => {
+    const tally = {
+      ...tallyClosedDay(startDay(7, 4, BASE_LOADOUT).state),
+      quotaCompleted: 30,
+      lineJudged: 12,
+      elapsedSeconds: 360,
+      inspectorMood: 'approving' as const,
+    };
+
+    expect(tallyClosedDay(reopenClosedDay(7, 4, BASE_LOADOUT, tally))).toEqual(tally);
+  });
 });
