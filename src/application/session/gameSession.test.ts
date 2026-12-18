@@ -123,6 +123,10 @@ describe('createGameSession', () => {
     expect(second).toBeDefined();
     expect(session.requisition(second ?? 'honed_knife').snapshot.career).toEqual(bought.career);
 
+    // A dev shortcut can't put a potato back on the board and close the same day twice.
+    expect(session.spawnVariety('russet').snapshot.evening).toEqual(bought.evening);
+    expect(session.finishDay().snapshot.career).toEqual(bought.career);
+
     const day3 = session.startNextDay();
     expect(day3.snapshot.shift.dayNumber).toBe(3);
     expect(day3.snapshot.shift.directive.maxFleshWasteRatio).not.toBeNull();

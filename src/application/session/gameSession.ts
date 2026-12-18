@@ -117,10 +117,6 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
   const advance = (outcome: ShiftCommandResult): SessionActionResult => {
     const endedNow = shift.phase === 'active' && outcome.state.phase === 'day_complete';
     shift = outcome.state;
-    if (shift.phase === 'active') {
-      // A dev command can put a potato back on the board mid-evening; the books stay closed.
-      evening = null;
-    }
     if (endedNow) {
       const closed = closeDayBooks(
         {
@@ -142,6 +138,10 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     }
     return { snapshot: getSnapshot(), events: outcome.events };
   };
+
+  /** Dev shortcuts only touch a potato on the board, so they can't reopen a day once it's booked. */
+  const onBoard = (command: () => ShiftCommandResult): SessionActionResult =>
+    shift.phase === 'active' ? advance(command()) : { snapshot: getSnapshot(), events: [] };
 
   const beginDay = (dayNumber: number): SessionActionResult => {
     const outcome = startDay(dayNumber, seed, createLoadout(career.blueprints));
@@ -194,9 +194,9 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
       return beginDay(1);
     },
     jumpToDay: (dayNumber: number) => beginDay(dayNumber),
-    spawnVariety: (variety: VarietyId) => advance(spawnVarietyInShift(shift, variety)),
-    stripSkin: () => advance(stripCurrentTuberSkin(shift)),
-    cleanSpots: () => advance(cleanCurrentTuberDefects(shift)),
-    finishDay: () => advance(completeCurrentDay(shift)),
+    spawnVariety: (variety: VarietyId) => onBoard(() => spawnVarietyInShift(shift, variety)),
+    stripSkin: () => onBoard(() => stripCurrentTuberSkin(shift)),
+    cleanSpots: () => onBoard(() => cleanCurrentTuberDefects(shift)),
+    finishDay: () => onBoard(() => completeCurrentDay(shift)),
   };
 }
