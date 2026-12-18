@@ -4,6 +4,16 @@ import {
   spawnVarietyInShift,
   stripCurrentTuberSkin,
 } from '../../domain/engine/shiftDevCommands';
+import type { BlueprintId } from '../../domain/economy/blueprints';
+import {
+  closeDayBooks,
+  draftBlueprints,
+  NEW_CAREER,
+  requisitionBlueprint,
+  type CareerState,
+  type DayLedger,
+} from '../../domain/economy/career';
+import { createLoadout } from '../../domain/economy/loadout';
 import {
   applyBoardStroke,
   flipCurrentTuber,
@@ -11,6 +21,7 @@ import {
   selectTool,
   startDay,
   type DomainEvent,
+  type ShiftCommandResult,
   type ShiftState,
 } from '../../domain/engine/shiftEngine';
 import { summarizeTuber, type TuberSummary } from '../../domain/potato/tuberMetrics';
@@ -19,6 +30,14 @@ import type { JudgmentDecision } from '../../domain/rules/grading';
 import type { ToolId } from '../../domain/tools/peelTool';
 import { MESSAGES, type Locale, type LocalizedText } from '../i18n/messages';
 
+/** The books and the requisition desk after a finished day, until the next day starts. */
+export interface EveningState {
+  readonly ledger: DayLedger;
+  readonly offer: readonly BlueprintId[];
+  /** Tonight's requisition, if the player made one (one per evening). */
+  readonly requisitioned: BlueprintId | null;
+}
+
 export interface GameSnapshot {
   readonly locale: Locale;
   readonly muted: boolean;
@@ -26,6 +45,8 @@ export interface GameSnapshot {
   readonly text: LocalizedText;
   readonly shift: ShiftState;
   readonly tuberSummary: TuberSummary;
+  readonly career: CareerState;
+  readonly evening: EveningState | null;
 }
 
 export interface SessionActionResult {
@@ -49,6 +70,8 @@ export interface GameSession {
   flipTuber: () => SessionActionResult;
   selectTool: (tool: ToolId) => SessionActionResult;
   judgeTuber: (decision: JudgmentDecision) => SessionActionResult;
+  /** Buys a blueprint from tonight's offer; a no-op if it isn't allowed. */
+  requisition: (blueprint: BlueprintId) => SessionActionResult;
   startNextDay: () => SessionActionResult;
   restartShiftOne: () => SessionActionResult;
   jumpToDay: (dayNumber: number) => SessionActionResult;
@@ -75,6 +98,8 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
   let locale: Locale = initialLocale;
   let muted = false;
   let volume = 0.75;
+  let career: CareerState = NEW_CAREER;
+  let evening: EveningState | null = null;
   let shift = startDay(1, seed).state;
 
   const getSnapshot = (): GameSnapshot => ({
@@ -84,7 +109,46 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     text: MESSAGES[locale],
     shift,
     tuberSummary: summarizeTuber(shift.currentTuber),
+    career,
+    evening,
   });
+
+  /** Takes a command's new shift, closing the day's books the moment the shift ends. */
+  const advance = (outcome: ShiftCommandResult): SessionActionResult => {
+    const endedNow = shift.phase === 'active' && outcome.state.phase === 'day_complete';
+    shift = outcome.state;
+    if (endedNow) {
+      const closed = closeDayBooks(
+        {
+          dayNumber: shift.dayNumber,
+          inspector: shift.directive.inspector,
+          grossPay: shift.earningsTotal,
+          fines: shift.penaltiesTotal,
+          citationsIssued: shift.citationsIssued,
+          payPerCleanTuber: shift.directive.payPerCleanTuber,
+        },
+        career,
+      );
+      career = closed.career;
+      evening = {
+        ledger: closed.ledger,
+        offer: draftBlueprints(seed, shift.dayNumber, career),
+        requisitioned: null,
+      };
+    }
+    return { snapshot: getSnapshot(), events: outcome.events };
+  };
+
+  /** Dev shortcuts only touch a potato on the board, so they can't reopen a day once it's booked. */
+  const runOnActiveDay = (command: () => ShiftCommandResult): SessionActionResult =>
+    shift.phase === 'active' ? advance(command()) : { snapshot: getSnapshot(), events: [] };
+
+  const beginDay = (dayNumber: number): SessionActionResult => {
+    const outcome = startDay(dayNumber, seed, createLoadout(career.blueprints));
+    evening = null;
+    shift = outcome.state;
+    return { snapshot: getSnapshot(), events: outcome.events };
+  };
 
   return {
     getSnapshot,
@@ -100,67 +164,39 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
       volume = Math.max(0, Math.min(1, nextVolume));
       return getSnapshot();
     },
-    applyStroke: (fromX, fromY, toX, toY, speedNormalized, dragId) => {
-      const outcome = applyBoardStroke(shift, {
-        fromX,
-        fromY,
-        toX,
-        toY,
-        speedNormalized,
-        dragId,
-      });
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
+    applyStroke: (fromX, fromY, toX, toY, speedNormalized, dragId) =>
+      advance(
+        applyBoardStroke(shift, {
+          fromX,
+          fromY,
+          toX,
+          toY,
+          speedNormalized,
+          dragId,
+        }),
+      ),
+    flipTuber: () => advance(flipCurrentTuber(shift)),
+    selectTool: (tool) => advance(selectTool(shift, tool)),
+    judgeTuber: (decision) => advance(judgeCurrentTuber(shift, decision)),
+    requisition: (blueprint) => {
+      if (evening !== null && evening.requisitioned === null) {
+        const next = requisitionBlueprint(career, evening.offer, blueprint);
+        if (next !== career) {
+          career = next;
+          evening = { ...evening, requisitioned: blueprint };
+        }
+      }
+      return { snapshot: getSnapshot(), events: [] };
     },
-    flipTuber: () => {
-      const outcome = flipCurrentTuber(shift);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    selectTool: (tool) => {
-      const outcome = selectTool(shift, tool);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    judgeTuber: (decision) => {
-      const outcome = judgeCurrentTuber(shift, decision);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    startNextDay: () => {
-      const outcome = startDay(shift.dayNumber + 1, seed);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
+    startNextDay: () => beginDay(shift.dayNumber + 1),
     restartShiftOne: () => {
-      const outcome = startDay(1, seed);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
+      career = NEW_CAREER;
+      return beginDay(1);
     },
-    jumpToDay: (dayNumber: number) => {
-      const outcome = startDay(dayNumber, seed);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    spawnVariety: (variety: VarietyId) => {
-      const outcome = spawnVarietyInShift(shift, variety);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    stripSkin: () => {
-      const outcome = stripCurrentTuberSkin(shift);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    cleanSpots: () => {
-      const outcome = cleanCurrentTuberDefects(shift);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
-    finishDay: () => {
-      const outcome = completeCurrentDay(shift);
-      shift = outcome.state;
-      return { snapshot: getSnapshot(), events: outcome.events };
-    },
+    jumpToDay: (dayNumber: number) => beginDay(dayNumber),
+    spawnVariety: (variety: VarietyId) => runOnActiveDay(() => spawnVarietyInShift(shift, variety)),
+    stripSkin: () => runOnActiveDay(() => stripCurrentTuberSkin(shift)),
+    cleanSpots: () => runOnActiveDay(() => cleanCurrentTuberDefects(shift)),
+    finishDay: () => runOnActiveDay(() => completeCurrentDay(shift)),
   };
 }

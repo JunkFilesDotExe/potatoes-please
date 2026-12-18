@@ -1,15 +1,16 @@
+import type { GameSession, SessionActionResult } from '../../application/session/gameSession';
 import type { VarietyId } from '../../domain/potato/variety';
+import type { DeskActionOptions } from './deskAction';
 
 interface DevToolbarProps {
   readonly open: boolean;
+  readonly session: GameSession;
+  /** False once the day is booked: the board shortcuts have no potato to work on. */
+  readonly boardActive: boolean;
   readonly activeDay: number;
   readonly activeVariety: VarietyId;
   readonly onClose: () => void;
-  readonly onJumpDay: (day: number) => void;
-  readonly onSpawnVariety: (variety: VarietyId) => void;
-  readonly onStripSkin: () => void;
-  readonly onCleanSpots: () => void;
-  readonly onFinishDay: () => void;
+  readonly onAction: (outcome: SessionActionResult, options?: DeskActionOptions) => void;
 }
 
 const VARIETY_OPTIONS: readonly { readonly id: VarietyId; readonly label: string }[] = [
@@ -25,14 +26,12 @@ const VARIETY_OPTIONS: readonly { readonly id: VarietyId; readonly label: string
  */
 export function DevToolbar({
   open,
+  session,
+  boardActive,
   activeDay,
   activeVariety,
   onClose,
-  onJumpDay,
-  onSpawnVariety,
-  onStripSkin,
-  onCleanSpots,
-  onFinishDay,
+  onAction,
 }: DevToolbarProps) {
   if (!open) {
     return null;
@@ -62,7 +61,7 @@ export function DevToolbar({
               class={`dev-chip-btn${activeDay === day ? ' is-active' : ''}`}
               data-testid={`dev-day-${String(day)}`}
               onClick={() => {
-                onJumpDay(day);
+                onAction(session.jumpToDay(day), { resetOverlays: true });
               }}
             >
               Day {day}
@@ -80,8 +79,9 @@ export function DevToolbar({
               type="button"
               class={`dev-chip-btn${activeVariety === item.id ? ' is-active' : ''}`}
               data-testid={`dev-variety-${item.id}`}
+              disabled={!boardActive}
               onClick={() => {
-                onSpawnVariety(item.id);
+                onAction(session.spawnVariety(item.id), { clearCitation: true });
               }}
             >
               {item.label}
@@ -97,7 +97,10 @@ export function DevToolbar({
             type="button"
             class="dev-chip-btn"
             data-testid="dev-strip-skin"
-            onClick={onStripSkin}
+            disabled={!boardActive}
+            onClick={() => {
+              onAction(session.stripSkin());
+            }}
           >
             Strip Skin (Both Sides)
           </button>
@@ -105,7 +108,10 @@ export function DevToolbar({
             type="button"
             class="dev-chip-btn"
             data-testid="dev-clean-spots"
-            onClick={onCleanSpots}
+            disabled={!boardActive}
+            onClick={() => {
+              onAction(session.cleanSpots());
+            }}
           >
             Clean All Spots
           </button>
@@ -113,7 +119,10 @@ export function DevToolbar({
             type="button"
             class="dev-chip-btn"
             data-testid="dev-finish-day"
-            onClick={onFinishDay}
+            disabled={!boardActive}
+            onClick={() => {
+              onAction(session.finishDay(), { bumpRevision: false, resetOverlays: true });
+            }}
           >
             Finish Day
           </button>

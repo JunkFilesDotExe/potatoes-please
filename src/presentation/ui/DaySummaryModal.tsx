@@ -1,49 +1,122 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { LocalizedText } from '../../application/i18n/messages';
+import type { EveningState } from '../../application/session/gameSession';
+import type { BlueprintId } from '../../domain/economy/blueprints';
+import type { CareerState } from '../../domain/economy/career';
 import type { ShiftState } from '../../domain/engine/shiftEngine';
 import type { InspectorMood } from '../../domain/rules/directives';
 import { InspectorPortrait } from '../portraits/InspectorPortrait';
+import { RequisitionDesk } from './RequisitionDesk';
 
 interface DaySummaryModalProps {
   readonly shift: ShiftState;
+  readonly evening: EveningState | null;
+  readonly career: CareerState;
   readonly text: LocalizedText;
+  readonly onRequisition: (blueprint: BlueprintId) => void;
   readonly onNextDay: () => void;
   readonly onRestart: () => void;
 }
 
+interface LedgerLine {
+  readonly label: string;
+  readonly value: string;
+}
+
+function summarizeMood(citationsIssued: number): InspectorMood {
+  if (citationsIssued >= 3) {
+    return 'furious';
+  }
+  return citationsIssued > 0 ? 'unimpressed' : 'approving';
+}
+
 /**
- * End-of-day tally ledger with pay/fines breakdown and Day 1 -> 2 -> 3 progression controls.
+ * The evening after a Ministry day: the shift's books first, then the requisition desk if the
+ * Ministry has blueprints to offer, then the next day.
  */
 export function DaySummaryModal({
   shift,
+  evening,
+  career,
   text,
+  onRequisition,
   onNextDay,
   onRestart,
 }: DaySummaryModalProps) {
-  if (shift.phase !== 'day_complete') {
+  const [atDesk, setAtDesk] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const open = shift.phase === 'day_complete' && evening !== null;
+
+  // The books open over the board the player was just working at; start keyboard users there.
+  useEffect(() => {
+    if (open) {
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
+  if (shift.phase !== 'day_complete' || evening === null) {
     return null;
   }
 
-  const netPay = shift.earningsTotal - shift.penaltiesTotal;
-  let summaryMood: InspectorMood = 'approving';
-  if (shift.citationsIssued >= 3) {
-    summaryMood = 'furious';
-  } else if (shift.citationsIssued > 0) {
-    summaryMood = 'unimpressed';
+  const nextDay = shift.dayNumber + 1;
+  const { ledger, offer } = evening;
+
+  if (atDesk) {
+    // Its own key, so the desk opens at the top rather than wherever the ledger was scrolled.
+    return (
+      <section class="day-complete-overlay" data-testid="day-summary" key="desk">
+        <div class="summary-card is-desk">
+          <RequisitionDesk
+            text={text}
+            nextDay={nextDay}
+            offer={offer}
+            career={career}
+            requisitioned={evening.requisitioned}
+            onRequisition={onRequisition}
+            onNextDay={onNextDay}
+          />
+        </div>
+      </section>
+    );
   }
 
+  const credits = (amount: number, sign: '+' | '-'): string =>
+    amount === 0 ? '0' : `${sign}${String(amount)}`;
+  const lines: LedgerLine[] = [
+    {
+      label: text.quotaLabel,
+      value: `${String(shift.quotaCompleted)}/${String(shift.directive.quotaTarget)}`,
+    },
+    { label: text.processedLabel, value: text.formatTubers(shift.tubersJudged) },
+    { label: text.earningsLabel, value: credits(ledger.grossPay, '+') },
+  ];
+  if (ledger.spotlessBonus > 0) {
+    lines.push({ label: text.evening.bonusLabel, value: credits(ledger.spotlessBonus, '+') });
+  }
+  lines.push({ label: text.finesLabel, value: credits(ledger.fines, '-') });
+  if (ledger.bunkUpkeep > 0) {
+    lines.push({ label: text.evening.bunkLabel, value: credits(ledger.bunkUpkeep, '-') });
+  }
+  if (ledger.machineUpkeep > 0) {
+    lines.push({ label: text.evening.machinesLabel, value: credits(ledger.machineUpkeep, '-') });
+  }
+  const inDebt = ledger.balanceAfter < 0;
+
   return (
-    <section class="day-complete-overlay" data-testid="day-summary">
+    <section class="day-complete-overlay" data-testid="day-summary" key="ledger">
       <div class="summary-card">
         <div class="summary-header">
           <InspectorPortrait
             inspector={shift.directive.inspector}
-            mood={summaryMood}
+            mood={summarizeMood(shift.citationsIssued)}
             size={56}
           />
           <div class="summary-heading-group">
-            <span class="memo-stamp">
-              {text.dayLabel} {shift.dayNumber} · {text.dayCompleteHeading}
-            </span>
+            <h2 class="summary-title" ref={titleRef} tabIndex={-1}>
+              <span class="memo-stamp">
+                {text.dayLabel} {shift.dayNumber} · {text.dayCompleteHeading}
+              </span>
+            </h2>
             <p class="summary-verdict">
               {text.shiftVerdict(shift.directive.inspector, shift.citationsIssued)}
             </p>
@@ -51,27 +124,25 @@ export function DaySummaryModal({
         </div>
 
         <dl class="ledger-grid">
-          <div class="ledger-row">
-            <dt>{text.quotaLabel}</dt>
-            <dd>
-              {shift.quotaCompleted}/{shift.directive.quotaTarget}
-            </dd>
-          </div>
-          <div class="ledger-row">
-            <dt>{text.processedLabel}</dt>
-            <dd>{text.formatTubers(shift.tubersJudged)}</dd>
-          </div>
-          <div class="ledger-row">
-            <dt>{text.earningsLabel}</dt>
-            <dd>+{shift.earningsTotal}</dd>
-          </div>
-          <div class="ledger-row">
-            <dt>{text.finesLabel}</dt>
-            <dd>-{shift.penaltiesTotal}</dd>
-          </div>
+          {lines.map((line) => (
+            <div class="ledger-row" key={line.label}>
+              <dt>{line.label}</dt>
+              <dd>{line.value}</dd>
+            </div>
+          ))}
           <div class="ledger-row ledger-total">
             <dt>{text.netPayLabel}</dt>
-            <dd>{text.formatCredits(netPay)}</dd>
+            <dd>{text.formatCredits(ledger.net)}</dd>
+          </div>
+          {ledger.balanceBefore !== 0 ? (
+            <div class="ledger-row">
+              <dt>{text.evening.carriedLabel}</dt>
+              <dd>{text.formatCredits(ledger.balanceBefore)}</dd>
+            </div>
+          ) : null}
+          <div class={`ledger-row ledger-balance${inDebt ? ' is-negative' : ''}`}>
+            <dt>{text.evening.balanceLabel}</dt>
+            <dd data-testid="ledger-balance">{text.formatCredits(ledger.balanceAfter)}</dd>
           </div>
         </dl>
 
@@ -79,10 +150,16 @@ export function DaySummaryModal({
           <button
             type="button"
             class="action-btn action-pot summary-primary-btn"
-            data-testid="next-day-btn"
-            onClick={onNextDay}
+            data-testid={offer.length > 0 ? 'to-desk-btn' : 'next-day-btn'}
+            onClick={() => {
+              if (offer.length > 0) {
+                setAtDesk(true);
+              } else {
+                onNextDay();
+              }
+            }}
           >
-            {text.startNextDay(shift.dayNumber + 1)}
+            {offer.length > 0 ? text.evening.toDesk : text.startNextDay(nextDay)}
           </button>
 
           {shift.dayNumber > 1 ? (

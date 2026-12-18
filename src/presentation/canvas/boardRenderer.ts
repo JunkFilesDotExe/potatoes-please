@@ -17,6 +17,8 @@ export interface BoardRenderParams {
   readonly activeTool: ToolId;
   readonly flipScaleX: number;
   readonly surface: BoardSurface;
+  /** Warm pool of light from the inspection lamp. */
+  readonly lampLit: boolean;
   /** False while the tuber is lifted off the board and carried elsewhere. */
   readonly showTuber: boolean;
   readonly particles: readonly PeelParticle[];
@@ -117,6 +119,22 @@ function drawSteelTray(ctx: CanvasRenderingContext2D, viewport: TuberViewport): 
   ctx.restore();
 }
 
+function drawLampLight(ctx: CanvasRenderingContext2D, viewport: TuberViewport): void {
+  const cx = viewport.tuberX + viewport.tuberSizePx * 0.6;
+  const cy = viewport.tuberY + viewport.tuberSizePx * 0.4;
+  const radius = viewport.tuberSizePx * 0.95;
+  const light = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius);
+  light.addColorStop(0, 'rgba(255, 228, 160, 0.26)');
+  light.addColorStop(0.6, 'rgba(255, 214, 140, 0.1)');
+  light.addColorStop(1, 'rgba(255, 214, 140, 0)');
+  ctx.save();
+  traceRoundedRect(ctx, viewport.boardX, viewport.boardY, viewport.boardW, viewport.boardH, 16);
+  ctx.clip();
+  ctx.fillStyle = light;
+  ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+  ctx.restore();
+}
+
 /**
  * Draws the board (wood or steel), normal-shaded tuber sprite, particles, and tool cursor.
  */
@@ -134,6 +152,10 @@ export function renderCuttingBoardScene(
     drawSteelTray(ctx, viewport);
   } else {
     drawWoodBoard(ctx, viewport);
+  }
+
+  if (params.lampLit) {
+    drawLampLight(ctx, viewport);
   }
 
   if (!showTuber) {

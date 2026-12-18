@@ -31,6 +31,8 @@ interface CuttingBoardCanvasProps {
   /** False once the day is over and the last potato has gone into the pot or down the chute. */
   readonly tuberVisible: boolean;
   readonly surface: BoardSurface;
+  /** The inspection lamp: hidden defects show faintly through the skin, under a warm light. */
+  readonly lampLit: boolean;
   readonly activeTool: ToolId;
   readonly hintText: string | null;
   readonly disabled: boolean;
@@ -52,6 +54,7 @@ export function CuttingBoardCanvas({
   tuberRevision,
   tuberVisible,
   surface,
+  lampLit,
   activeTool,
   hintText,
   disabled,
@@ -79,6 +82,7 @@ export function CuttingBoardCanvas({
     tuber,
     tuberVisible,
     surface,
+    lampLit,
     activeTool,
     disabled,
     onStrokeSegment,
@@ -110,10 +114,16 @@ export function CuttingBoardCanvas({
     prevTuberIdentityRef.current = identity;
     dirtyBlitRef.current = true;
   }
+  // The lamp changes how the skin is painted, so the potato has to be blitted again.
+  const blittedLampRef = useRef(lampLit);
+  if (blittedLampRef.current !== lampLit) {
+    blittedLampRef.current = lampLit;
+    dirtyBlitRef.current = true;
+  }
 
   useEffect(() => {
     requestFrameRef.current?.();
-  }, [tuber, tuberRevision, tuberVisible, surface, activeTool, disabled]);
+  }, [tuber, tuberRevision, tuberVisible, surface, lampLit, activeTool, disabled]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -161,6 +171,7 @@ export function CuttingBoardCanvas({
         cachedTuberCanvas = blitter.blitToCanvas(
           currentTuber.sides[renderSide],
           currentTuber.variety,
+          latestPropsRef.current.lampLit,
         );
         blittedSide = renderSide;
         dirtyBlitRef.current = false;
@@ -183,6 +194,7 @@ export function CuttingBoardCanvas({
         activeTool: currentTool,
         flipScaleX,
         surface: latestPropsRef.current.surface,
+        lampLit: latestPropsRef.current.lampLit,
         showTuber: latestPropsRef.current.tuberVisible && !carryingRef.current,
         particles: particlesRef.current,
         cursor: cursorRef.current,

@@ -16,6 +16,7 @@ import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
+import { hasFocusInEveningOverlay, type DeskActionOptions } from './deskAction';
 import { DevToolbar } from './DevToolbar';
 import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
@@ -51,27 +52,26 @@ export function App({ initialLocale, devMode = false }: AppProps) {
     document.title = snapshot.text.appTitle;
   }, [snapshot.locale, snapshot.text.appTitle]);
 
-  const applyAction = (
-    outcome: SessionActionResult,
-    options: {
-      readonly bumpRevision?: boolean;
-      readonly resetOverlays?: boolean;
-    } = {},
-  ): void => {
+  const applyAction = (outcome: SessionActionResult, options: DeskActionOptions = {}): void => {
     setSnapshot(outcome.snapshot);
     if (options.bumpRevision ?? true) {
       setTuberRevision((prev) => prev + 1);
     }
-    if (options.resetOverlays) {
+    if (options.resetOverlays || options.clearCitation) {
       setCitationDismissed(false);
+    }
+    if (options.resetOverlays) {
       setMemoOpen(false);
       setDevOpen(false);
+    }
+    if (options.refocusDesk) {
+      headingRef.current?.focus({ preventScroll: true });
     }
     audio.emit(outcome.events);
   };
 
   const { text, shift, tuberSummary } = snapshot;
-  const peelerUnlocked = shift.directive.unlockedTools.includes('bourgeois_peeler');
+  const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
   const deskBusy = shift.phase !== 'active' || memoOpen || devOpen;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
   const counterQuip =
@@ -97,8 +97,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
       return;
     }
     const outcome = session.judgeTuber(zone);
-    applyAction(outcome);
-    setCitationDismissed(false);
+    applyAction(outcome, { clearCitation: true });
     const judgment = outcome.snapshot.shift.lastJudgment;
     stampAccepted(judgment?.passed === true ? text.passBanner(judgment.payDelta) : null);
   };
@@ -150,6 +149,7 @@ export function App({ initialLocale, devMode = false }: AppProps) {
           tuberRevision={tuberRevision}
           tuberVisible={shift.phase === 'active'}
           surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
+          lampLit={shift.loadout.inspectionLamp}
           activeTool={shift.activeTool}
           hintText={hintText}
           disabled={deskBusy}
@@ -218,6 +218,8 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         <DirectiveMemoDrawer
           open={memoOpen}
           directive={shift.directive}
+          peelerUnlocked={peelerUnlocked}
+          kit={shift.directive.inspector === 'ministry' ? snapshot.career.blueprints : []}
           text={text}
           onClose={() => {
             setMemoOpen(false);
@@ -227,30 +229,14 @@ export function App({ initialLocale, devMode = false }: AppProps) {
         {devMode ? (
           <DevToolbar
             open={devOpen}
+            session={session}
+            boardActive={shift.phase === 'active'}
             activeDay={shift.dayNumber}
             activeVariety={shift.currentTuber.variety}
             onClose={() => {
               setDevOpen(false);
             }}
-            onJumpDay={(day) => {
-              applyAction(session.jumpToDay(day), { resetOverlays: true });
-            }}
-            onSpawnVariety={(variety) => {
-              applyAction(session.spawnVariety(variety));
-              setCitationDismissed(false);
-            }}
-            onStripSkin={() => {
-              applyAction(session.stripSkin());
-            }}
-            onCleanSpots={() => {
-              applyAction(session.cleanSpots());
-            }}
-            onFinishDay={() => {
-              applyAction(session.finishDay(), {
-                bumpRevision: false,
-                resetOverlays: true,
-              });
-            }}
+            onAction={applyAction}
           />
         ) : null}
 
@@ -265,22 +251,30 @@ export function App({ initialLocale, devMode = false }: AppProps) {
             }}
             onStageChange={setConscriptionStage}
             onReport={(hadFocus) => {
-              applyAction(session.startNextDay(), { resetOverlays: true });
-              if (hadFocus) {
-                // The focused stamp leaves with the scene; land keyboard users at the top of the desk.
-                headingRef.current?.focus({ preventScroll: true });
-              }
+              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk: hadFocus });
             }}
           />
         ) : (
           <DaySummaryModal
+            key={shift.dayNumber}
             shift={shift}
+            evening={snapshot.evening}
+            career={snapshot.career}
             text={text}
+            onRequisition={(blueprint) => {
+              const outcome = session.requisition(blueprint);
+              if (outcome.snapshot.career !== snapshot.career) {
+                audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
+              }
+              applyAction(outcome, { bumpRevision: false });
+            }}
             onNextDay={() => {
-              applyAction(session.startNextDay(), { resetOverlays: true });
+              const refocusDesk = hasFocusInEveningOverlay();
+              applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk });
             }}
             onRestart={() => {
-              applyAction(session.restartShiftOne(), { resetOverlays: true });
+              const refocusDesk = hasFocusInEveningOverlay();
+              applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk });
             }}
           />
         )}

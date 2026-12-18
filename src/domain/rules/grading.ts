@@ -29,7 +29,11 @@ export interface TuberJudgment {
   readonly summary: TuberSummary;
 }
 
-function isGenuineContraband(tuber: TuberState, summary: TuberSummary, directive: DirectiveSet): boolean {
+function isGenuineContraband(
+  tuber: TuberState,
+  summary: TuberSummary,
+  directive: DirectiveSet,
+): boolean {
   if (!directive.enforceSolanineBan) {
     return false;
   }
@@ -154,6 +158,13 @@ function evaluateChuteDecision(
   ];
 }
 
+/** The shift's run so far and the player's perks, which colour a judgment. */
+export interface JudgmentContext {
+  readonly priorConsecutivePasses?: number;
+  readonly priorConsecutiveMistakes?: number;
+  readonly payBonusPerCleanTuber?: number;
+}
+
 /**
  * Evaluates a player's manual Pot or Chute judgment against the active shift directive.
  */
@@ -161,9 +172,13 @@ export function evaluateTuberJudgment(
   tuber: TuberState,
   decision: JudgmentDecision,
   directive: DirectiveSet,
-  priorConsecutivePasses = 0,
-  priorConsecutiveMistakes = 0,
+  context: JudgmentContext = {},
 ): TuberJudgment {
+  const {
+    priorConsecutivePasses = 0,
+    priorConsecutiveMistakes = 0,
+    payBonusPerCleanTuber = 0,
+  } = context;
   const summary = summarizeTuber(tuber);
   const citations =
     decision === 'pot'
@@ -172,7 +187,7 @@ export function evaluateTuberJudgment(
 
   const passed = citations.length === 0;
   const totalPenalty = citations.reduce((sum, item) => sum + item.penalty, 0);
-  const payDelta = passed ? directive.payPerCleanTuber : -totalPenalty;
+  const payDelta = passed ? directive.payPerCleanTuber + payBonusPerCleanTuber : -totalPenalty;
   const inspectorMood = resolveMood(citations, priorConsecutivePasses, priorConsecutiveMistakes);
 
   return {

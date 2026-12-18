@@ -1,3 +1,4 @@
+import { SHOCK_WORKER_PAY_BONUS } from '../../domain/economy/blueprints';
 import type { InspectorKind } from '../../domain/rules/directives';
 import type { CitationCode, CitationDetail } from '../../domain/rules/grading';
 import {
@@ -85,6 +86,44 @@ export const RU_MESSAGES: LocalizedText = {
     stampAria: 'Поставить отметку о получении повестки',
     stampedMark: 'ПОЛУЧЕНО',
   },
+  evening: {
+    bonusLabel: 'Премия за чистую смену',
+    bunkLabel: 'Койка и столовая',
+    machinesLabel: 'Обслуживание машин',
+    carriedLabel: 'Остаток с прошлого дня',
+    balanceLabel: 'На счету',
+    toDesk: 'К окну снабжения',
+    deskHeading: 'Окно снабжения',
+    deskLead: 'Одна заявка за вечер, за ваш счёт.',
+    requisition: 'Выписать',
+    notEnough: 'Не хватает средств',
+    onePerEvening: 'Одна заявка за вечер',
+    issuedMark: 'ВЫДАНО',
+    skip: (nextDay) => `Ничего не брать, начать день ${String(nextDay)}`,
+    kitHeading: 'Ваше снаряжение',
+  },
+  blueprints: {
+    bourgeois_peeler: {
+      name: 'Буржуйская овощечистка',
+      effect: 'Снимает кожуру, не задевая мякоть. Глазки не выковыривает.',
+      flavor: 'Изъята на даче. Обращаться с идеологической осторожностью.',
+    },
+    honed_knife: {
+      name: 'Наточенный нож',
+      effect: 'Острее: снимает меньше мякоти, а торопливый взмах врезается вдвое мельче.',
+      flavor: 'Точил бывший слесарь на ступеньках столовой.',
+    },
+    inspection_lamp: {
+      name: 'Смотровая лампа',
+      effect: 'Скрытые глазки, пятна и зелень слегка проступают сквозь кожуру.',
+      flavor: 'Сорок ватт государственной бдительности.',
+    },
+    shock_worker_badge: {
+      name: 'Значок ударника',
+      effect: `+${formatCredits('ru', SHOCK_WORKER_PAY_BONUS)} за каждую чистую картофелину.`,
+      flavor: 'Вручён на двухминутной церемонии. Не потеряйте.',
+    },
+  },
   flipButton: 'Перевернуть',
   potButton: 'В кастрюлю',
   chuteButton: 'В брак',
@@ -109,7 +148,7 @@ export const RU_MESSAGES: LocalizedText = {
   ruleToolHint: (peelerUnlocked: boolean) =>
     peelerUnlocked
       ? 'Овощечистка бережёт мякоть, но глубокие глазки вырезает только нож.'
-      : 'Пока только нож: резкие взмахи срезают лишнюю мякоть.',
+      : 'Только нож: резкие взмахи срезают лишнюю мякоть.',
   startNextDay: (nextDay: number) => `Начать день ${String(nextDay)}`,
   passBanner: (payDelta: number) => `Принято (+${String(payDelta)})`,
   citationHeader: (inspector) =>
