@@ -177,7 +177,7 @@ export function SettingsGear({
                 }
               }}
               onClick={(event) => {
-                const step = startOverStep(armedAtRef.current, event.timeStamp, event.detail);
+                const step = startOverStep(armedAtRef.current, event.timeStamp);
                 if (step === 'arm') {
                   armedAtRef.current = event.timeStamp;
                   setConfirming(true);
