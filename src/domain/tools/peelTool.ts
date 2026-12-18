@@ -54,7 +54,7 @@ export const TOOL_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 };
 
 /** The knife after the honed-knife blueprint: a keener edge that shaves less flesh per stroke. */
-export const HONED_PARING_KNIFE: ToolSpec = {
+const HONED_PARING_KNIFE: ToolSpec = {
   ...TOOL_SPECS.paring_knife,
   fleshShaveBase: 1.5,
   fleshShaveSpeedMultiplier: 5,
@@ -65,7 +65,7 @@ export const HONED_PARING_KNIFE: ToolSpec = {
 /**
  * Returns the blade a tool cuts with, given whether the player's knife has been honed.
  */
-export function resolveToolSpec(tool: ToolId, honedKnife: boolean): ToolSpec {
+function resolveToolSpec(tool: ToolId, honedKnife: boolean): ToolSpec {
   return tool === 'paring_knife' && honedKnife ? HONED_PARING_KNIFE : TOOL_SPECS[tool];
 }
 
