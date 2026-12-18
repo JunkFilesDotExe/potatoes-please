@@ -14,6 +14,7 @@ import {
   type DayLedger,
 } from '../../domain/economy/career';
 import { createLoadout } from '../../domain/economy/loadout';
+import { clearLineJam, tickShift } from '../../domain/engine/lineShift';
 import {
   applyBoardStroke,
   flipCurrentTuber,
@@ -70,6 +71,10 @@ export interface GameSession {
   flipTuber: () => SessionActionResult;
   selectTool: (tool: ToolId) => SessionActionResult;
   judgeTuber: (decision: JudgmentDecision) => SessionActionResult;
+  /** Lets real time pass on a line shift; does nothing on days without a clock. */
+  tick: (seconds: number) => SessionActionResult;
+  /** Clears a jammed machine on the line. */
+  clearJam: (nodeId: number) => SessionActionResult;
   /** Buys a blueprint from tonight's offer; a no-op if it isn't allowed. */
   requisition: (blueprint: BlueprintId) => SessionActionResult;
   startNextDay: () => SessionActionResult;
@@ -178,6 +183,8 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
     flipTuber: () => advance(flipCurrentTuber(shift)),
     selectTool: (tool) => advance(selectTool(shift, tool)),
     judgeTuber: (decision) => advance(judgeCurrentTuber(shift, decision)),
+    tick: (seconds) => advance(tickShift(shift, seconds)),
+    clearJam: (nodeId) => advance(clearLineJam(shift, nodeId)),
     requisition: (blueprint) => {
       if (evening !== null && evening.requisitioned === null) {
         const next = requisitionBlueprint(career, evening.offer, blueprint);

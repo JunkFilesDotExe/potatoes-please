@@ -69,6 +69,7 @@ describe('mapDomainEventsToAudioCues', () => {
       { type: 'TuberFlipped', activeSide: 'back' },
       {
         type: 'TuberJudged',
+        source: 'desk',
         dayNumber: 2,
         judgment: {
           decision: 'pot',
@@ -100,6 +101,7 @@ describe('mapDomainEventsToAudioCues', () => {
         quotaCompleted: 10,
         citationsIssued: 2,
         netEarnings: 42,
+        shortfall: 0,
       },
     ]);
 
@@ -130,6 +132,7 @@ describe('mapDomainEventsToAudioCues', () => {
     const judged = (quotaCompleted: number) =>
       ({
         type: 'TuberJudged',
+        source: 'desk',
         dayNumber: 1,
         judgment: {
           decision: 'pot',
@@ -166,6 +169,7 @@ describe('mapDomainEventsToAudioCues', () => {
         quotaCompleted: 3,
         citationsIssued: 0,
         netEarnings: 30,
+        shortfall: 0,
       },
     ]);
     expect(dayEnd).not.toContainEqual({ kind: 'sfx', sfx: 'day_complete', gain: 0.9 });

@@ -1,4 +1,3 @@
-import type { ShiftLoadout } from '../economy/loadout';
 import { createSeededRng } from '../engine/prng';
 import { wearDefectCell } from '../potato/defectWear';
 import { createMudField } from '../potato/mudNoise';
@@ -135,17 +134,4 @@ function drumSide(side: TuberSideBuffer, patchSeed: number): void {
 export function drumPeelTuber(tuber: TuberState): void {
   drumSide(tuber.sides.front, tuber.seed + DRUM_PATCH_SALT);
   drumSide(tuber.sides.back, tuber.seed + DRUM_PATCH_SALT * 2);
-}
-
-/**
- * Runs a freshly spawned potato through the kitchen helpers the player owns.
- */
-export function prepareTuber(tuber: TuberState, loadout: ShiftLoadout): TuberState {
-  if (loadout.soakingTub) {
-    soakTuber(tuber);
-  }
-  if (loadout.peelerDrum) {
-    drumPeelTuber(tuber);
-  }
-  return tuber;
 }

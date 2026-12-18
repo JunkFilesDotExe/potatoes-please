@@ -101,6 +101,15 @@ export function mapDomainEventsToAudioCues(
       }
       case 'TuberJudged': {
         const { judgment } = event;
+        if (event.source === 'line') {
+          // The line drops potatoes in all shift long: keep it under the desk's own sounds.
+          cues.push({
+            kind: 'sfx',
+            sfx: judgment.decision === 'pot' ? 'pot_plop' : 'chute_clank',
+            gain: 0.3,
+          });
+          break;
+        }
         cues.push({
           kind: 'sfx',
           sfx: judgment.decision === 'pot' ? 'pot_plop' : 'chute_clank',
@@ -133,7 +142,12 @@ export function mapDomainEventsToAudioCues(
         }
         break;
       }
-      case 'ToolSelected': {
+      case 'JamCleared': {
+        cues.push({ kind: 'sfx', sfx: 'chute_clank', gain: 0.7 });
+        break;
+      }
+      case 'ToolSelected':
+      case 'TuberArrived': {
         break;
       }
     }

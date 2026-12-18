@@ -136,12 +136,10 @@ describe('requisition desk', () => {
       honedKnife: false,
       inspectionLamp: true,
       payBonusPerCleanTuber: 3,
-      soakingTub: false,
-      peelerDrum: false,
+      stations: [],
     });
-    expect(createLoadout(['soaking_tub', 'peeler_drum'])).toMatchObject({
-      soakingTub: true,
-      peelerDrum: true,
+    expect(createLoadout(['peeler_drum', 'soaking_tub'])).toMatchObject({
+      stations: ['washer', 'drum'],
     });
   });
 });

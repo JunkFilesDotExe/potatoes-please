@@ -4,17 +4,19 @@ import type { ShiftCommandResult, ShiftState } from './shiftEngine';
 import { spawnTuberOfVariety, tuberSeedFor } from './tuberSpawner';
 
 /**
- * Spawns a fresh tuber of a specific variety for dev/QA testing.
+ * Puts the sack's next potato on the desk as a variety of choice, straight from the sack, for
+ * dev/QA testing.
  */
 export function spawnVarietyInShift(state: ShiftState, variety: VarietyId): ShiftCommandResult {
-  const nextIndex = state.tuberIndex + 1;
-  const tuberSeed = tuberSeedFor(state.seed, state.dayNumber, nextIndex);
+  const index = state.line.nextIndex;
+  const tuberSeed = tuberSeedFor(state.seed, state.dayNumber, index);
   return {
     state: {
       ...state,
       phase: 'active',
-      currentTuber: spawnTuberOfVariety(variety, tuberSeed, state.loadout),
-      tuberIndex: nextIndex,
+      currentTuber: spawnTuberOfVariety(variety, tuberSeed),
+      deskEmpty: false,
+      line: { ...state.line, nextIndex: index + 1 },
     },
     events: [],
   };
@@ -68,6 +70,7 @@ export function completeCurrentDay(state: ShiftState): ShiftCommandResult {
         quotaCompleted,
         citationsIssued: state.citationsIssued,
         netEarnings: state.earningsTotal - state.penaltiesTotal,
+        shortfall: 0,
       },
     ],
   };
