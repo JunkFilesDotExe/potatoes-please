@@ -11,6 +11,6 @@ export interface DeskActionOptions {
 }
 
 /** Whether keyboard focus sits inside the evening overlay that is about to close. */
-export function focusInEveningOverlay(): boolean {
+export function hasFocusInEveningOverlay(): boolean {
   return document.activeElement?.closest('.day-complete-overlay') != null;
 }

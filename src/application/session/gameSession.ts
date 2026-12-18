@@ -140,7 +140,7 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
   };
 
   /** Dev shortcuts only touch a potato on the board, so they can't reopen a day once it's booked. */
-  const onBoard = (command: () => ShiftCommandResult): SessionActionResult =>
+  const runOnActiveDay = (command: () => ShiftCommandResult): SessionActionResult =>
     shift.phase === 'active' ? advance(command()) : { snapshot: getSnapshot(), events: [] };
 
   const beginDay = (dayNumber: number): SessionActionResult => {
@@ -194,9 +194,9 @@ export function createGameSession(initialLocale: Locale, seed = 2026): GameSessi
       return beginDay(1);
     },
     jumpToDay: (dayNumber: number) => beginDay(dayNumber),
-    spawnVariety: (variety: VarietyId) => onBoard(() => spawnVarietyInShift(shift, variety)),
-    stripSkin: () => onBoard(() => stripCurrentTuberSkin(shift)),
-    cleanSpots: () => onBoard(() => cleanCurrentTuberDefects(shift)),
-    finishDay: () => onBoard(() => completeCurrentDay(shift)),
+    spawnVariety: (variety: VarietyId) => runOnActiveDay(() => spawnVarietyInShift(shift, variety)),
+    stripSkin: () => runOnActiveDay(() => stripCurrentTuberSkin(shift)),
+    cleanSpots: () => runOnActiveDay(() => cleanCurrentTuberDefects(shift)),
+    finishDay: () => runOnActiveDay(() => completeCurrentDay(shift)),
   };
 }

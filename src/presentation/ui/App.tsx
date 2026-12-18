@@ -16,7 +16,7 @@ import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
 import { CounterStrip } from './CounterStrip';
 import { DaySummaryModal } from './DaySummaryModal';
 import { DevTelemetry } from './DevTelemetry';
-import { focusInEveningOverlay, type DeskActionOptions } from './deskAction';
+import { hasFocusInEveningOverlay, type DeskActionOptions } from './deskAction';
 import { DevToolbar } from './DevToolbar';
 import { useRoomTheme } from './useRoomTheme';
 import { DirectiveMemoDrawer } from './DirectiveMemoDrawer';
@@ -268,11 +268,11 @@ export function App({ initialLocale, devMode = false }: AppProps) {
               applyAction(outcome, { bumpRevision: false });
             }}
             onNextDay={() => {
-              const refocusDesk = focusInEveningOverlay();
+              const refocusDesk = hasFocusInEveningOverlay();
               applyAction(session.startNextDay(), { resetOverlays: true, refocusDesk });
             }}
             onRestart={() => {
-              const refocusDesk = focusInEveningOverlay();
+              const refocusDesk = hasFocusInEveningOverlay();
               applyAction(session.restartShiftOne(), { resetOverlays: true, refocusDesk });
             }}
           />
