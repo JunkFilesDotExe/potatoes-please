@@ -34,6 +34,8 @@ export interface LineState {
   /** Index the next potato out of the sack gets. */
   readonly nextIndex: number;
   readonly sackCooldown: number;
+  /** Time handed to the line that hasn't made up a whole step yet. */
+  readonly pendingSeconds: number;
 }
 
 export interface LineContext {
@@ -54,8 +56,13 @@ export interface LineDelivery {
 /** Chance a drum pass jams; a muddy potato doubles it. */
 export const DRUM_JAM_CHANCE = 0.05;
 const MUDDY_DIRT_RATIO = 0.1;
-/** Longest slice of time simulated in one go, so a potato never skips a machine. */
+/**
+ * The line always moves in whole steps of this length, however its time is handed in, so the
+ * result never depends on how the clock was sliced.
+ */
 const STEP_SECONDS = 0.1;
+/** Slack for the rounding that builds up when steps are added and taken away. */
+const TIME_EPSILON = 1e-6;
 
 const IDLE: StationRuntime = { item: null, remaining: 0, finished: false, jammed: false };
 
@@ -66,6 +73,7 @@ export function createLineState(graph: LineGraph, firstIndex = 0): LineState {
     belts: graph.edges.map(() => []),
     nextIndex: firstIndex,
     sackCooldown: 0,
+    pendingSeconds: 0,
   };
 }
 
@@ -118,6 +126,19 @@ interface MutableLine {
   sackCooldown: number;
 }
 
+/** Bins take whatever has reached them. */
+function emptyBins(graph: LineGraph, line: MutableLine, deliveries: LineDelivery[]): void {
+  graph.edges.forEach((edge, e) => {
+    const kind = graph.nodes[edge.to]?.kind;
+    if (kind === 'pot' || kind === 'chute') {
+      for (const item of line.belts[e] ?? []) {
+        deliveries.push({ bin: kind, item });
+      }
+      line.belts[e] = [];
+    }
+  });
+}
+
 function stepOnce(
   graph: LineGraph,
   line: MutableLine,
@@ -126,16 +147,7 @@ function stepOnce(
   deliveries: LineDelivery[],
 ): void {
   const { nodes, edges } = graph;
-  // Bins take whatever reaches them.
-  edges.forEach((edge, e) => {
-    const kind = nodes[edge.to]?.kind;
-    if (kind === 'pot' || kind === 'chute') {
-      for (const item of line.belts[e] ?? []) {
-        deliveries.push({ bin: kind, item });
-      }
-      line.belts[e] = [];
-    }
-  });
+  emptyBins(graph, line, deliveries);
 
   // Downstream first, so a machine frees its belt before the one behind it pushes.
   for (let id = nodes.length - 1; id > 0; id -= 1) {
@@ -153,7 +165,7 @@ function stepOnce(
 
     if (station.item !== null && !station.finished && !station.jammed) {
       const remaining = station.remaining - dt;
-      if (remaining > 0) {
+      if (remaining > TIME_EPSILON) {
         station = { ...station, remaining };
       } else if (kind === 'drum' && jamsNow(station.item, ctx)) {
         station = { ...station, remaining: 0, jammed: true };
@@ -208,11 +220,16 @@ function stepOnce(
   const sackEdge = edges.findIndex((edge) => edge.from === 0);
   const sackBelt = line.belts[sackEdge];
   const sackCapacity = edges[sackEdge]?.capacity ?? 0;
-  if (line.sackCooldown <= 0 && sackBelt !== undefined && sackBelt.length < sackCapacity) {
+  if (
+    line.sackCooldown <= TIME_EPSILON &&
+    sackBelt !== undefined &&
+    sackBelt.length < sackCapacity
+  ) {
     sackBelt.push({ index: line.nextIndex, tuber: ctx.spawn(line.nextIndex), drumPasses: 0 });
     line.nextIndex += 1;
-    line.sackCooldown = SACK_INTERVAL_SECONDS;
+    line.sackCooldown = Math.max(0, line.sackCooldown) + SACK_INTERVAL_SECONDS;
   }
+  emptyBins(graph, line, deliveries);
 }
 
 function thaw(line: LineState): MutableLine {
@@ -224,8 +241,8 @@ function thaw(line: LineState): MutableLine {
   };
 }
 
-function freeze(graph: LineGraph, line: MutableLine): LineState {
-  return { graph, ...line };
+function freeze(graph: LineGraph, line: MutableLine, pendingSeconds: number): LineState {
+  return { graph, ...line, pendingSeconds };
 }
 
 function deskEdgeIndex(graph: LineGraph): number {
@@ -237,17 +254,17 @@ export interface LineRun {
   readonly deliveries: readonly LineDelivery[];
 }
 
-/** Runs the line for the given seconds. */
+/** Runs the line for the given seconds; less than a step is kept for the next run. */
 export function runLine(line: LineState, seconds: number, ctx: LineContext): LineRun {
   const work = thaw(line);
   const deliveries: LineDelivery[] = [];
-  let left = Math.max(0, seconds);
-  while (left > 1e-9) {
-    const dt = Math.min(STEP_SECONDS, left);
-    stepOnce(line.graph, work, dt, ctx, deliveries);
-    left -= dt;
+  const total = line.pendingSeconds + Math.max(0, seconds);
+  const steps = Math.floor(total / STEP_SECONDS + TIME_EPSILON);
+  for (let i = 0; i < steps; i += 1) {
+    stepOnce(line.graph, work, STEP_SECONDS, ctx, deliveries);
   }
-  return { line: freeze(line.graph, work), deliveries };
+  const pending = Math.max(0, total - steps * STEP_SECONDS);
+  return { line: freeze(line.graph, work, pending), deliveries };
 }
 
 /**
@@ -263,7 +280,7 @@ export function runLineUntilDesk(line: LineState, ctx: LineContext, maxSeconds =
     stepOnce(line.graph, work, STEP_SECONDS, ctx, deliveries);
     elapsed += STEP_SECONDS;
   }
-  return { line: freeze(line.graph, work), deliveries };
+  return { line: freeze(line.graph, work, line.pendingSeconds), deliveries };
 }
 
 /** Potatoes waiting for the player at the desk. */

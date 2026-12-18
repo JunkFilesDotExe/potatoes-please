@@ -165,19 +165,26 @@ describe('line run', () => {
     expect(chuted.every((variety) => variety === 'green_contraband')).toBe(true);
   });
 
-  it('runs the same whether it is driven in one go or in small slices', () => {
+  it('runs the same however its time is sliced', () => {
     const stations: StationKind[] = ['washer', 'drum', 'recirculator', 'corer', 'filter'];
-    const whole = runLine(line(stations), 40, context(true));
-    let sliced = line(stations);
-    let delivered = 0;
-    for (let i = 0; i < 400; i += 1) {
-      const run = runLine(sliced, 0.1, context(true));
-      sliced = run.line;
-      delivered += run.deliveries.length;
-    }
-    expect(sliced.nextIndex).toBe(whole.line.nextIndex);
-    expect(delivered).toBe(whole.deliveries.length);
-    expect(sliced.stations.map((s) => s.jammed)).toEqual(whole.line.stations.map((s) => s.jammed));
+    const fingerprint = (slice: number): string => {
+      let state = line(stations);
+      const delivered: string[] = [];
+      for (let t = 0; t < 25 - 1e-9; t += slice) {
+        const run = runLine(state, Math.min(slice, 25 - t), context(true));
+        state = run.line;
+        delivered.push(...run.deliveries.map((d) => `${d.bin}${String(d.item.index)}`));
+      }
+      const stationsNow = state.stations.map(
+        (s) => `${String(s.item?.index ?? '-')}:${s.remaining.toFixed(3)}:${String(s.jammed)}`,
+      );
+      const belts = state.belts.map((belt) => belt.map((item) => item.index).join(','));
+      return [state.nextIndex, delivered.join(' '), stationsNow.join(' '), belts.join('|')].join('/');
+    };
+    const whole = fingerprint(25);
+    expect(fingerprint(1)).toBe(whole);
+    expect(fingerprint(1 / 60)).toBe(whole);
+    expect(fingerprint(7 / 60)).toBe(whole);
   });
 
   it('leaves the line state it was given as it was', () => {
