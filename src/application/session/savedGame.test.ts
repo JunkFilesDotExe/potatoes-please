@@ -101,6 +101,14 @@ describe('saved careers', () => {
       evening: null,
       career: { ending: 'transfer' },
     });
+    const dismissed = tamper((value) => {
+      (value.career as Record<string, unknown>).ending = 'dismissal';
+      (value.evening as Record<string, unknown>).requisitioned = 'gold_spoon';
+    });
+    expect(decodeSavedCareer(dismissed)).toMatchObject({
+      dayNumber: eveningSave.dayNumber,
+      career: { ending: 'dismissal' },
+    });
   });
 
   it("drops an evening that doesn't add up and keeps the career for the next morning", () => {

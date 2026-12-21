@@ -302,7 +302,11 @@ export function createGameSession(
       career = NEW_CAREER;
       return beginDay(1);
     },
-    jumpToDay: (dayNumber: number) => beginDay(dayNumber),
+    // A dev jump leaves any ending behind, so the tools can keep testing a finished career.
+    jumpToDay: (dayNumber: number) => {
+      career = { balance: career.balance, blueprints: career.blueprints };
+      return beginDay(dayNumber);
+    },
     spawnVariety: (variety: VarietyId) => runOnActiveDay(() => spawnVarietyInShift(shift, variety)),
     stripSkin: () => runOnActiveDay(() => stripCurrentTuberSkin(shift)),
     cleanSpots: () => runOnActiveDay(() => cleanCurrentTuberDefects(shift)),
