@@ -135,6 +135,9 @@ describe('requisition desk', () => {
     expect(offered(9).has('recirculator')).toBe(false);
     expect(offered(6, ['peeler_drum']).has('recirculator')).toBe(false);
     expect(offered(7, ['peeler_drum']).has('recirculator')).toBe(true);
+    expect(offered(15).has('drum_overhaul')).toBe(false);
+    expect(offered(10, ['peeler_drum']).has('drum_overhaul')).toBe(false);
+    expect(offered(11, ['peeler_drum']).has('drum_overhaul')).toBe(true);
   });
 
   it('never sells a recirculator to a player without a drum, even if it is on the table', () => {
@@ -173,6 +176,11 @@ describe('requisition desk', () => {
       inspectionLamp: true,
       payBonusPerCleanTuber: 3,
       stations: [],
+      drumOverhauled: false,
+    });
+    expect(createLoadout(['peeler_drum', 'drum_overhaul'])).toMatchObject({
+      stations: ['drum'],
+      drumOverhauled: true,
     });
     expect(createLoadout(['peeler_drum', 'soaking_tub'])).toMatchObject({
       stations: ['washer', 'drum'],

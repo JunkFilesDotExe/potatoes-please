@@ -43,6 +43,8 @@ export interface LineContext {
   readonly seed: number;
   /** Whether machines can jam today. */
   readonly jams: boolean;
+  /** An overhauled drum works faster and never jams. */
+  readonly drumOverhauled: boolean;
   /** Draws the potato at this place in the day's sack. */
   readonly spawn: (index: number) => TuberState;
 }
@@ -57,6 +59,8 @@ export interface LineDelivery {
 export const DRUM_JAM_CHANCE = 0.05;
 /** A potato sent back by the recirculator only needs a short finishing pass in the drum. */
 export const DRUM_LOOP_SECONDS = 1.2;
+/** An overhauled drum's first pass. */
+export const OVERHAULED_DRUM_SECONDS = 2;
 const MUDDY_DIRT_RATIO = 0.1;
 /**
  * The line always moves in whole steps of this length, however its time is handed in, so the
@@ -113,12 +117,18 @@ function finishWork(kind: StationKind, item: LineItem, ctx: LineContext): LineIt
 }
 
 /** How long a machine works on this potato: a looped drum pass is the short one. */
-export function workSeconds(kind: StationKind, item: LineItem): number {
-  return kind === 'drum' && item.drumPasses > 0 ? DRUM_LOOP_SECONDS : STATION_SECONDS[kind];
+export function workSeconds(kind: StationKind, item: LineItem, drumOverhauled: boolean): number {
+  if (kind !== 'drum') {
+    return STATION_SECONDS[kind];
+  }
+  if (item.drumPasses > 0) {
+    return DRUM_LOOP_SECONDS;
+  }
+  return drumOverhauled ? OVERHAULED_DRUM_SECONDS : STATION_SECONDS.drum;
 }
 
 function jamsNow(item: LineItem, ctx: LineContext): boolean {
-  if (!ctx.jams || item.drumPasses > 0) {
+  if (!ctx.jams || ctx.drumOverhauled || item.drumPasses > 0) {
     return false;
   }
   const muddy = summarizeTuber(item.tuber).dirtRemainingRatio > MUDDY_DIRT_RATIO;
@@ -212,7 +222,7 @@ function stepOnce(
         if (next !== undefined) {
           station = {
             item: next,
-            remaining: workSeconds(kind, next),
+            remaining: workSeconds(kind, next, ctx.drumOverhauled),
             finished: false,
             jammed: false,
           };

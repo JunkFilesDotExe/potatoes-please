@@ -150,6 +150,11 @@ export const EN_MESSAGES: LocalizedText = {
       effect: 'Sends a potato back through the drum until the skin is gone, three times at most.',
       flavor: 'A gutter, a fan belt and a sign that says DO NOT REACH IN.',
     },
+    drum_overhaul: {
+      name: 'Drum Overhaul',
+      effect: 'Rebuilds the peeler drum: a quicker first pass, and it never jams.',
+      flavor: 'New bearings, from a crate stencilled FOR EXPORT.',
+    },
   },
   line: {
     stripLabel: 'Production line',

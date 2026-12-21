@@ -21,11 +21,13 @@ export function lineContextFor(
   seed: number,
   dayNumber: number,
   directive: DirectiveSet,
+  drumOverhauled: boolean,
 ): LineContext {
   return {
     directive,
     seed: (seed ^ Math.imul(dayNumber, 0x2545f491)) >>> 0,
     jams: directive.shiftSeconds !== null,
+    drumOverhauled,
     spawn: (index) => spawnNextTuber(seed, dayNumber, index, directive),
   };
 }
@@ -42,7 +44,7 @@ export function stationsForDay(
 }
 
 function contextOf(state: ShiftState): LineContext {
-  return lineContextFor(state.seed, state.dayNumber, state.directive);
+  return lineContextFor(state.seed, state.dayNumber, state.directive, state.loadout.drumOverhauled);
 }
 
 /**

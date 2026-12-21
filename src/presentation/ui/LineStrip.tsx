@@ -112,15 +112,16 @@ export function LineStrip({ text, shift, disabled, onOpenJam }: LineStripProps) 
             return null;
           }
           const state = stationState(runtime);
+          const overhauled = node.kind === 'drum' && shift.loadout.drumOverhauled;
           const blueprint = STATION_BLUEPRINT[node.kind];
           const name = text.blueprints[blueprint].name;
           const progress =
             state === 'working' && runtime.item !== null
-              ? 1 - runtime.remaining / workSeconds(node.kind, runtime.item)
+              ? 1 - runtime.remaining / workSeconds(node.kind, runtime.item, overhauled)
               : 0;
           const body = (
             <>
-              <BlueprintArt id={blueprint} />
+              <BlueprintArt id={overhauled ? 'drum_overhaul' : blueprint} />
               <span class="line-machine-progress" style={{ '--progress': String(progress) }} />
             </>
           );
