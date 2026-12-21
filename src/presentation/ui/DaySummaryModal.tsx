@@ -8,6 +8,7 @@ import type { InspectorMood } from '../../domain/rules/directives';
 import { InspectorPortrait } from '../portraits/InspectorPortrait';
 import { RequisitionDesk } from './RequisitionDesk';
 import { TransferPetition } from './TransferPetition';
+import { DISMISSAL_DEBT } from '../../domain/economy/dismissal';
 import { transferOffered } from '../../domain/economy/transfer';
 
 interface DaySummaryModalProps {
@@ -158,6 +159,7 @@ export function DaySummaryModal({
             <dd data-testid="ledger-balance">{text.formatCredits(ledger.balanceAfter)}</dd>
           </div>
         </dl>
+        {inDebt ? <p class="ledger-warning">{text.dismissal.warning(DISMISSAL_DEBT)}</p> : null}
 
         {transferOffered(shift.dayNumber) ? (
           <TransferPetition

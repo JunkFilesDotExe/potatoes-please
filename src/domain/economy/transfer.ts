@@ -16,13 +16,13 @@ export function transferOffered(dayNumber: number): boolean {
 
 export function canPetitionForTransfer(career: CareerState, dayNumber: number): boolean {
   return (
-    career.transferred !== true && transferOffered(dayNumber) && career.balance >= TRANSFER_PRICE
+    career.ending === undefined && transferOffered(dayNumber) && career.balance >= TRANSFER_PRICE
   );
 }
 
 /** Pays for the transfer and ends the career, or returns it unchanged if it isn't allowed. */
 export function petitionForTransfer(career: CareerState, dayNumber: number): CareerState {
   return canPetitionForTransfer(career, dayNumber)
-    ? { ...career, balance: career.balance - TRANSFER_PRICE, transferred: true }
+    ? { ...career, balance: career.balance - TRANSFER_PRICE, ending: 'transfer' }
     : career;
 }

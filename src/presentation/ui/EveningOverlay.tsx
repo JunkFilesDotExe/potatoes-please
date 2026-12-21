@@ -5,7 +5,7 @@ import type {
 } from '../../application/session/gameSession';
 import { prefersReducedMotion } from '../canvas/boardPickup';
 import { ConscriptionScene, type ConscriptionStage } from './ConscriptionScene';
-import { TransferEnding } from './TransferEnding';
+import { CareerEnding } from './CareerEnding';
 import { DaySummaryModal } from './DaySummaryModal';
 import { hasFocusInEveningOverlay, type DeskActionOptions } from './deskAction';
 import type { DeskAudio } from './useDeskAudio';
@@ -23,7 +23,7 @@ interface EveningOverlayProps {
 
 /**
  * What covers the desk once a day is done: the conscription scene, or the evening books; and,
- * once a transfer is signed, the ending, whatever the day.
+ * once the career has ended by transfer or dismissal, the ending, whatever the day.
  */
 export function EveningOverlay({
   session,
@@ -35,10 +35,12 @@ export function EveningOverlay({
   onAction,
 }: EveningOverlayProps) {
   const { text, shift } = snapshot;
-  if (snapshot.career.transferred === true) {
+  if (snapshot.career.ending !== undefined) {
     return (
-      <TransferEnding
+      <CareerEnding
         text={text}
+        ending={snapshot.career.ending}
+        lastNet={snapshot.evening?.ledger.net ?? null}
         career={snapshot.career}
         lastDay={shift.dayNumber}
         onNewCareer={() => {
@@ -80,7 +82,7 @@ export function EveningOverlay({
       }}
       onTransfer={() => {
         const outcome = session.petitionTransfer();
-        if (outcome.snapshot.career.transferred === true) {
+        if (outcome.snapshot.career.ending === 'transfer') {
           audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
         }
         onAction(outcome, { resetOverlays: true });

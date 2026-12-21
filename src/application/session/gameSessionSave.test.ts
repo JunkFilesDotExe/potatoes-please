@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGameSession, type GameSession } from './gameSession';
+import { DISMISSAL_DEBT } from '../../domain/economy/dismissal';
 import { TRANSFER_FIRST_EVENING, TRANSFER_PRICE } from '../../domain/economy/transfer';
 import { CAREER_KEY, encodeSavedCareer, SETTINGS_KEY, type SaveStore } from './savedGame';
 
@@ -156,11 +157,11 @@ describe('a kept career', () => {
     );
     const session = createGameSession('en', 5, store);
     session.petitionTransfer();
-    expect(session.getSnapshot().career.transferred).not.toBe(true);
+    expect(session.getSnapshot().career.ending).toBeUndefined();
 
     session.finishDay();
     const signed = session.petitionTransfer().snapshot;
-    expect(signed.career.transferred).toBe(true);
+    expect(signed.career.ending).toBe('transfer');
     expect(signed.career.balance).toBe(
       (signed.evening?.ledger.balanceAfter ?? Number.NaN) - TRANSFER_PRICE,
     );
@@ -173,7 +174,25 @@ describe('a kept career', () => {
     expect(reloaded.shift.phase).toBe('day_complete');
 
     session.restartShiftOne();
-    expect(session.getSnapshot().career.transferred).not.toBe(true);
+    expect(session.getSnapshot().career.ending).toBeUndefined();
     expect(store.kept.has(CAREER_KEY)).toBe(false);
+  });
+
+  it('ends the career in dismissal when a day closes too deep in debt', () => {
+    const store = memoryStore();
+    const broke = { balance: -DISMISSAL_DEBT + 5, blueprints: [] };
+    store.write(
+      CAREER_KEY,
+      encodeSavedCareer({ seed: 5, dayNumber: 3, career: broke, evening: null }),
+    );
+    const session = createGameSession('en', 5, store);
+    session.finishDay();
+
+    const closed = session.getSnapshot();
+    expect(closed.career.ending).toBe('dismissal');
+    expect(session.startNextDay().snapshot.shift.phase).toBe('day_complete');
+    expect(session.petitionTransfer().snapshot.career.ending).toBe('dismissal');
+    expect(createGameSession('en', 99, store).getSnapshot().career).toEqual(closed.career);
+    expect(session.requisition('honed_knife').snapshot.career).toEqual(closed.career);
   });
 });

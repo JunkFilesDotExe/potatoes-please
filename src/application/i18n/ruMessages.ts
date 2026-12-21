@@ -118,6 +118,15 @@ export const RU_MESSAGES: LocalizedText = {
       `Дней на линии: ${String(days)}. Осталось на счету: ${formatCredits('ru', savings)}.`,
     newCareer: 'Начать новую карьеру',
   },
+  dismissal: {
+    warning: (limit) =>
+      `Министерство увольняет всех, кто должен больше ${formatCredits('ru', limit)}.`,
+    heading: 'Увольнение',
+    body: 'Министерству не нужен работник с такими долгами. Твою койку отдадут кому-нибудь с ближайшего поезда.',
+    stats: (days, debt) =>
+      `Дней на линии: ${String(days)}. Долг Министерству: ${formatCredits('ru', debt)}.`,
+    lastBooks: (net) => `Последний день закрылся с итогом ${formatCredits('ru', net)}.`,
+  },
   blueprints: {
     bourgeois_peeler: {
       name: 'Буржуйская овощечистка',

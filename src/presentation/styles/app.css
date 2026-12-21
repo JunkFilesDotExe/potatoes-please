@@ -657,6 +657,13 @@ body,
   color: var(--stamp-red);
 }
 
+.ledger-warning {
+  margin: -6px 0 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--stamp-red);
+}
+
 /* The transfer petition under a late evening's books, and the ending it leads to. */
 .transfer-slip {
   margin: 0 0 12px;

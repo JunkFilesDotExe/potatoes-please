@@ -1,15 +1,18 @@
 import { createSeededRng, nextSeededInt } from '../engine/prng';
 import { isConscriptionAfter, type InspectorKind } from '../rules/directives';
 import { BLUEPRINTS, BLUEPRINT_IDS, type BlueprintId } from './blueprints';
+import { dismissedAt } from './dismissal';
 
 /** Money and kit that carry from one shift to the next. */
 export interface CareerState {
   /** Can go below zero when upkeep outruns pay; requisitions need enough to cover the price. */
   readonly balance: number;
   readonly blueprints: readonly BlueprintId[];
-  /** Set once the player has bought the transfer off the line, which ends the career. */
-  readonly transferred?: boolean;
+  /** How the career ended, once it has: a transfer bought off the line, or a dismissal. */
+  readonly ending?: CareerEnding;
 }
+
+export type CareerEnding = 'transfer' | 'dismissal';
 
 export const NEW_CAREER: CareerState = { balance: 0, blueprints: [] };
 
@@ -45,7 +48,8 @@ export interface DayLedger {
 }
 
 /**
- * Settles a finished day: pay and bonus in, fines and upkeep out, balance carried forward.
+ * Settles a finished day: pay and bonus in, fines and upkeep out, balance carried forward. A
+ * Ministry day that closes too deep in debt dismisses the worker and ends the career.
  */
 export function closeDayBooks(
   result: DayResult,
@@ -82,7 +86,10 @@ export function closeDayBooks(
       balanceBefore: career.balance,
       balanceAfter,
     },
-    career: { ...career, balance: balanceAfter },
+    career:
+      ministryDay && career.ending === undefined && dismissedAt(balanceAfter)
+        ? { ...career, balance: balanceAfter, ending: 'dismissal' }
+        : { ...career, balance: balanceAfter },
   };
 }
 
@@ -148,10 +155,11 @@ export function requisitionBlueprint(
   offer: readonly BlueprintId[],
   id: BlueprintId,
 ): CareerState {
-  if (!canRequisition(career, offer, id)) {
+  if (career.ending !== undefined || !canRequisition(career, offer, id)) {
     return career;
   }
   return {
+    ...career,
     balance: career.balance - BLUEPRINTS[id].price,
     blueprints: [...career.blueprints, id],
   };

@@ -45,6 +45,8 @@ export interface SimDay {
   readonly bought: BlueprintId | null;
   /** The player signed the transfer this evening, which ends the run. */
   readonly transferred: boolean;
+  /** The books closed past the debt limit, which ends the run. */
+  readonly dismissed: boolean;
 }
 
 /**
@@ -168,7 +170,8 @@ export async function simulateCareer(
       career,
     );
     career = closed.career;
-    const offer = draftBlueprints(seed, dayNumber, career);
+    const dismissed = career.ending === 'dismissal';
+    const offer = dismissed ? [] : draftBlueprints(seed, dayNumber, career);
     const bought =
       BUY_ORDER.find((id) => requisitionBlueprint(career, offer, id) !== career) ?? null;
     if (bought !== null) {
@@ -192,8 +195,9 @@ export async function simulateCareer(
       balance: career.balance,
       bought,
       transferred,
+      dismissed,
     });
-    if (transferred) {
+    if (transferred || dismissed) {
       break;
     }
   }

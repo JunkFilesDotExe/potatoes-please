@@ -80,7 +80,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const { text, shift, tuberSummary } = snapshot;
   const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
   const jamKind = jammedStation(shift, jamNode);
-  const ended = snapshot.career.transferred === true;
+  const ended = snapshot.career.ending !== undefined;
   const deskBusy =
     ended || shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || jamKind !== null;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
