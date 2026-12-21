@@ -126,7 +126,12 @@ function readCareer(value: unknown): CareerState | null {
     const needed = BLUEPRINTS[id].requires;
     return needed === undefined || blueprints.includes(needed);
   });
-  return blueprints !== null && kitHolds === true ? { balance: value.balance, blueprints } : null;
+  if (blueprints === null || kitHolds !== true) {
+    return null;
+  }
+  return value.transferred === true
+    ? { balance: value.balance, blueprints, transferred: true }
+    : { balance: value.balance, blueprints };
 }
 
 function readTally(value: unknown): ClosedDayTally | null {
@@ -206,10 +211,13 @@ export function decodeSavedCareer(raw: string | null): SavedCareer | null {
     return { seed, dayNumber, career, evening: null };
   }
   const evening = readEvening(value.evening, seed, dayNumber, career);
-  // The books for that day are already in the career, so a lost evening costs only its desk.
-  return evening === null
-    ? { seed, dayNumber: dayNumber + 1, career, evening: null }
-    : { seed, dayNumber, career, evening };
+  // The books for that day are already in the career, so a lost evening costs only its desk. A
+  // career that ended that evening stays on its last day, so the ending counts the days right.
+  if (evening === null) {
+    const resumeDay = career.transferred === true ? dayNumber : dayNumber + 1;
+    return { seed, dayNumber: resumeDay, career, evening: null };
+  }
+  return { seed, dayNumber, career, evening };
 }
 
 export function encodeSavedCareer(saved: SavedCareer): string {
