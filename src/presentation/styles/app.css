@@ -664,6 +664,27 @@ body,
   color: var(--stamp-red);
 }
 
+/* Wraps the game without taking part in its layout, so it can be made inert as a whole. */
+.app-frame {
+  display: contents;
+}
+
+/* Covers the whole game once another tab has saved the same career. */
+.other-tab-guard {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(20, 15, 12, 0.92);
+}
+
+.other-tab-guard .summary-card {
+  max-width: 420px;
+}
+
 /* The transfer petition under a late evening's books, and the ending it leads to. */
 .transfer-slip {
   margin: 0 0 12px;

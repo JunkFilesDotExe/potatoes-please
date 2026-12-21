@@ -87,6 +87,12 @@ export interface LocalizedText {
     /** The day that went past the limit, so the ending shows what did it. */
     readonly lastBooks: (net: number) => string;
   };
+  /** Shown when another tab has saved the same career and this one stops keeping it. */
+  readonly otherTab: {
+    readonly heading: string;
+    readonly body: string;
+    readonly reload: string;
+  };
   readonly blueprints: Readonly<
     Record<BlueprintId, { readonly name: string; readonly effect: string; readonly flavor: string }>
   >;
