@@ -35,7 +35,7 @@ export function EveningOverlay({
   onAction,
 }: EveningOverlayProps) {
   const { text, shift } = snapshot;
-  if (snapshot.career.transferred === true) {
+  if (snapshot.career.ending !== undefined) {
     return (
       <TransferEnding
         text={text}
@@ -80,7 +80,7 @@ export function EveningOverlay({
       }}
       onTransfer={() => {
         const outcome = session.petitionTransfer();
-        if (outcome.snapshot.career.transferred === true) {
+        if (outcome.snapshot.career.ending === 'transfer') {
           audio.play([{ kind: 'sfx', sfx: 'citation_stamp', gain: 0.9 }]);
         }
         onAction(outcome, { resetOverlays: true });

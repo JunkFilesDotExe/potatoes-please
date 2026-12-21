@@ -156,11 +156,11 @@ describe('a kept career', () => {
     );
     const session = createGameSession('en', 5, store);
     session.petitionTransfer();
-    expect(session.getSnapshot().career.transferred).not.toBe(true);
+    expect(session.getSnapshot().career.ending).toBeUndefined();
 
     session.finishDay();
     const signed = session.petitionTransfer().snapshot;
-    expect(signed.career.transferred).toBe(true);
+    expect(signed.career.ending).toBe('transfer');
     expect(signed.career.balance).toBe(
       (signed.evening?.ledger.balanceAfter ?? Number.NaN) - TRANSFER_PRICE,
     );
@@ -173,7 +173,7 @@ describe('a kept career', () => {
     expect(reloaded.shift.phase).toBe('day_complete');
 
     session.restartShiftOne();
-    expect(session.getSnapshot().career.transferred).not.toBe(true);
+    expect(session.getSnapshot().career.ending).toBeUndefined();
     expect(store.kept.has(CAREER_KEY)).toBe(false);
   });
 });

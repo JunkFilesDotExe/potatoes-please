@@ -129,8 +129,8 @@ function readCareer(value: unknown): CareerState | null {
   if (blueprints === null || kitHolds !== true) {
     return null;
   }
-  return value.transferred === true
-    ? { balance: value.balance, blueprints, transferred: true }
+  return value.ending === 'transfer' || value.ending === 'dismissal'
+    ? { balance: value.balance, blueprints, ending: value.ending }
     : { balance: value.balance, blueprints };
 }
 
@@ -214,7 +214,7 @@ export function decodeSavedCareer(raw: string | null): SavedCareer | null {
   // The books for that day are already in the career, so a lost evening costs only its desk. A
   // career that ended that evening stays on its last day, so the ending counts the days right.
   if (evening === null) {
-    const resumeDay = career.transferred === true ? dayNumber : dayNumber + 1;
+    const resumeDay = career.ending === undefined ? dayNumber + 1 : dayNumber;
     return { seed, dayNumber: resumeDay, career, evening: null };
   }
   return { seed, dayNumber, career, evening };

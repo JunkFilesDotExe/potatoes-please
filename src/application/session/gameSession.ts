@@ -293,9 +293,9 @@ export function createGameSession(
       }
       return { snapshot: getSnapshot(), events: [] };
     },
-    // A transferred career has no next shift; only starting over leaves the ending.
+    // An ended career has no next shift; only starting over leaves the ending.
     startNextDay: () =>
-      career.transferred === true
+      career.ending !== undefined
         ? { snapshot: getSnapshot(), events: [] }
         : beginDay(shift.dayNumber + 1),
     restartShiftOne: () => {

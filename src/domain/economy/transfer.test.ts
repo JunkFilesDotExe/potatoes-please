@@ -21,7 +21,7 @@ describe('transfer petition', () => {
   it('takes the price once and ends the career', () => {
     const done = petitionForTransfer(saved, TRANSFER_FIRST_EVENING);
     expect(done.balance).toBe(40);
-    expect(done.transferred).toBe(true);
+    expect(done.ending).toBe('transfer');
     expect(petitionForTransfer(done, TRANSFER_FIRST_EVENING + 1)).toBe(done);
   });
 });

@@ -57,13 +57,13 @@ describe('saved careers', () => {
     expect(decodeSavedCareer(encodeSavedCareer(morning))).toEqual(morning);
     const ended: SavedCareer = {
       ...eveningSave,
-      career: { ...eveningSave.career, transferred: true },
+      career: { ...eveningSave.career, ending: 'transfer' },
     };
     expect(decodeSavedCareer(encodeSavedCareer(ended))).toEqual(ended);
     const odd = tamper((value) => {
-      (value.career as Record<string, unknown>).transferred = 'yes';
+      (value.career as Record<string, unknown>).ending = 'retired';
     });
-    expect(decodeSavedCareer(odd)?.career.transferred).toBeUndefined();
+    expect(decodeSavedCareer(odd)?.career.ending).toBeUndefined();
   });
 
   it('starts fresh from nothing, garbage or another version', () => {
@@ -93,13 +93,13 @@ describe('saved careers', () => {
 
   it('keeps an ended career on its last day when its evening is lost', () => {
     const ended = tamper((value) => {
-      (value.career as Record<string, unknown>).transferred = true;
+      (value.career as Record<string, unknown>).ending = 'transfer';
       (value.evening as Record<string, unknown>).requisitioned = 'gold_spoon';
     });
     expect(decodeSavedCareer(ended)).toMatchObject({
       dayNumber: eveningSave.dayNumber,
       evening: null,
-      career: { transferred: true },
+      career: { ending: 'transfer' },
     });
   });
 
