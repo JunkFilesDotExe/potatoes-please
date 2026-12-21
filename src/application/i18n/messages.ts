@@ -82,7 +82,6 @@ export interface LocalizedText {
     readonly jammed: string;
     readonly tapToClear: string;
     readonly deskQueue: (count: number) => string;
-    readonly waitingForBelt: string;
     /** A machine's wrong call, given what it cost the player. */
     readonly lineFine: (amount: number) => string;
     readonly crankTitle: string;

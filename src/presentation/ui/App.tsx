@@ -93,8 +93,6 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const firstPotato =
     shift.dayNumber === 1 && shift.quotaCompleted === 0 && shift.lastJudgment === null;
   const handHint = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
-  const hintText =
-    shift.phase === 'active' && shift.deskEmpty ? text.line.waitingForBelt : handHint;
 
   useLineClock(
     shift.phase === 'active' && shift.directive.shiftSeconds !== null && !memoOpen && !devOpen,
@@ -172,7 +170,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
           surface={shift.directive.inspector === 'ministry' ? 'steel' : 'wood'}
           lampLit={shift.loadout.inspectionLamp}
           activeTool={shift.activeTool}
-          hintText={hintText}
+          hintText={handHint}
           disabled={deskBusy}
           onStrokeSegment={(sample) => {
             const outcome = session.applyStroke(

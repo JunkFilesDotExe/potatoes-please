@@ -309,6 +309,18 @@ export function takeFromDesk(line: LineState): {
   return { line: { ...line, belts }, item };
 }
 
+/**
+ * The player reaching into the sack for a raw potato, past every machine. It takes the next
+ * potato in the day's sack order, so the day stays the same however the potatoes are taken.
+ */
+export function takeFromSack(
+  line: LineState,
+  ctx: LineContext,
+): { readonly line: LineState; readonly item: LineItem } {
+  const item: LineItem = { index: line.nextIndex, tuber: ctx.spawn(line.nextIndex), drumPasses: 0 };
+  return { line: { ...line, nextIndex: line.nextIndex + 1 }, item };
+}
+
 /** Clears a jammed machine: it finishes the potato it was stuck on. */
 export function clearJam(line: LineState, nodeId: number, ctx: LineContext): LineState {
   const station = line.stations[nodeId];

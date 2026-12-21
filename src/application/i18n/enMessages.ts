@@ -162,7 +162,6 @@ export const EN_MESSAGES: LocalizedText = {
     jammed: 'Jammed',
     tapToClear: 'Tap to clear',
     deskQueue: (count) => `${String(count)} waiting`,
-    waitingForBelt: 'Waiting for the belt…',
     lineFine: (amount) => `Line fined ${formatCredits('en', amount)}`,
     crankTitle: 'Clear the jam',
     crankHint: 'Turn the crank until the drum runs free. The clock keeps running.',

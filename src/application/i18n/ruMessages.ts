@@ -162,7 +162,6 @@ export const RU_MESSAGES: LocalizedText = {
     jammed: 'Заело',
     tapToClear: 'Нажми, чтобы прочистить',
     deskQueue: (count) => `ждут: ${String(count)}`,
-    waitingForBelt: 'Ждём ленту…',
     lineFine: (amount) => `Штраф линии ${formatCredits('ru', amount)}`,
     crankTitle: 'Прочистить затор',
     crankHint: 'Крути рукоятку, пока барабан не пойдёт. Часы не ждут.',

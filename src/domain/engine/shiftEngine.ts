@@ -139,7 +139,7 @@ export function startDay(
     loadout,
     availableTools,
     activeTool: availableTools[0] ?? 'paring_knife',
-    // Stands in until the line brings the first potato to the desk.
+    // Stands in until the opening refill below puts the day's first potato on the desk.
     currentTuber: spawnNextTuber(seed, directive.dayNumber, 0, directive),
     deskEmpty: true,
     line: createLineState(buildLineGraph(stationsForDay(loadout.stations, directive))),
