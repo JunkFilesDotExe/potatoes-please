@@ -91,6 +91,11 @@ Run every applicable check after the final edit on a branch (never report a chec
 - **Offline checks (when a browser is available):** Serve `dist/` (`npm run preview`), load it once, then go offline and reload: the game must open, play and keep the career. The worker caches the page, scripts, styles, manifest and icons on install and the clips in the browser's one encoding after load; a new build found while the game runs waits, takes over at the next start and reloads the page once, unless the player has already touched it; then that visit keeps its code. The page is cached as `./`, falling back to `index.html` on hosts that don't serve a folder.
 - **Engine constants:** the sample rate and loop end samples in `src/presentation/audio/audioEngine.ts` must match the track scripts' `SR`, `LOOP_END_SAMPLE` and `DROP_END_SAMPLE`; `test_seams.py` reads them from the engine and fails on drift, and takes the mix gains from there too.
 
+## Hosting
+- **Static build:** `npm run build` writes `dist/` with relative paths, so the game runs at a domain root or in a subfolder such as a GitHub Pages project site.
+- **GitHub Pages:** `.github/workflows/deploy-pages.yml` runs the checks, builds and publishes `dist/`. It runs only when started by hand from the Actions tab, never on a push; Pages must first be enabled with GitHub Actions as its source. Publishing is always a deliberate, manual step.
+- **Other static hosts** (Cloudflare Pages, Netlify and the like): build command `npm run build`, output folder `dist`, Node 22. No redirects or custom headers are needed; the page already asks the browser to skip its HTTP cache when checking `sw.js` for updates.
+
 ## Maintaining This File
 
 - Treat `AGENTS.md` as a living document, not a static spec set in stone.
