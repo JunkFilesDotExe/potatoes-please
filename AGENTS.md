@@ -32,8 +32,12 @@ src/
     ui/           # Physical desk: inspector counter, settings gear, clipboard rulebook, board knobs, pot & chute, slips, evening ledger, requisition desk, line strip and jam crank, conscription scene, DevToolbar
     styles/       # Mobile-first CSS (`100dvh`, safe-area insets, `touch-action: none`)
     audio/        # Web Audio playback: sample-accurate music loops, hard cut, drop-to-loop handoff, tactile SFX
+    pwa/          # Service worker registration (production builds only)
+  sw/             # Offline service worker (own tsconfig with the WebWorker lib), bundled into `sw.js` at build time
 tools/
   audio/          # Code-as-composition Python synthesis & OGG/M4A export pipeline
+  icons/          # Pillow script that draws the home screen and manifest icons into `public/icons/`
+  pwa/            # Vite plugin that bakes the built file list and versions into the service worker
   qa/             # (Planned) Headless browser visual & touch verification scripts
 ```
 
@@ -72,7 +76,7 @@ Quality strictly outweighs speed. Agents tend to lock into mid-file mistakes whi
 Run every applicable check after the final edit on a branch (never report a check as passing if you edited code after running it):
 
 - **Static gates (run after every edit):**
-  - `npm run typecheck` — full-project strict TypeScript check (`tsc --noEmit`)
+  - `npm run typecheck` — full-project strict TypeScript check (`tsc --noEmit`, then `src/sw` against the WebWorker lib)
   - `npm run typecheck:domain` — DOM-free `src/domain` compilation check (`tsconfig.domain.json` with `"lib": ["ES2022"]`, `"types": []`)
   - `npm run lint` — ESLint flat config (`strictTypeChecked`, one-way layer import boundaries, ~300-line file length warning)
   - `npm run test` — deterministic Vitest suite (`vitest run`)
@@ -84,6 +88,7 @@ Run every applicable check after the final edit on a branch (never report a chec
   - Inspect captured screenshots for visual clarity, contrast, and clipping; when running in an agentic environment that supports subagents, prefer delegating screenshot inspection to a separate QA subagent so raw images do not bloat main working context.
 - **Human-attention pass (UI changes):** Ask where the eye lands first; it must be the potato. In normal play the screen holds only the inspector's face and words, the board with the potato, the day's clipboard, the board knobs, and the pot and reject chute. Every control is an object on the desk, and settings sit behind the corner gear. No explanatory subtitles (the one exception is the short day-one hint on the board, gone after the first judgment), button bars or live percentages and counters: exact numbers appear only on post-judgment slips, the day ledger and `?dev=1`. Reject anything that reads like a dashboard.
 - **Audio checks:** Rebuild assets with `python tools/audio/export_assets.py --out-dir public/audio --wav-dir <scratch>` (needs `numpy`, `scipy`, `soundfile` and `ffmpeg`), then run `python tools/audio/test_seams.py --wav-dir <scratch> --asset-dir public/audio` to verify loop seams on the renders, decoded headroom, decoded alignment and loop seams of the encoded music, the slam-plus-drop mix and SFX loudness order. Rendering is deterministic, so unchanged scripts reproduce identical WAVs. Listen to rendered `.wav`/`.ogg` outputs directly when native audio inspection is available, verifying mix balance, groove, timbre, and seams before exporting final tracks.
+- **Offline checks (when a browser is available):** Serve `dist/` (`npm run preview`), load it once, then go offline and reload: the game must open, play and keep the career. The worker caches the page, scripts, styles, manifest and icons on install and the clips in the browser's one encoding after load; a new build found while the game runs waits, takes over at the next start and reloads the page once, unless the player has already touched it; then that visit keeps its code. The page is cached as `./`, falling back to `index.html` on hosts that don't serve a folder.
 - **Engine constants:** the sample rate and loop end samples in `src/presentation/audio/audioEngine.ts` must match the track scripts' `SR`, `LOOP_END_SAMPLE` and `DROP_END_SAMPLE`; `test_seams.py` reads them from the engine and fails on drift, and takes the mix gains from there too.
 
 ## Maintaining This File

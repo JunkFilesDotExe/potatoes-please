@@ -39,6 +39,12 @@ export default tseslint.config(
         'fetch',
         'requestAnimationFrame',
         'HTMLCanvasElement',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
       ],
       'no-restricted-imports': [
         'error',
@@ -47,6 +53,10 @@ export default tseslint.config(
             {
               regex: '(^|/)(application|presentation)(/|$)',
               message: 'Domain layer must not import from application or presentation.',
+            },
+            {
+              regex: '^node:',
+              message: 'Game code runs in the browser; Node modules are for build tools only.',
             },
             {
               regex: '^preact(/|$)',
@@ -73,6 +83,12 @@ export default tseslint.config(
         'fetch',
         'requestAnimationFrame',
         'HTMLCanvasElement',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
       ],
       'no-restricted-imports': [
         'error',
@@ -86,6 +102,10 @@ export default tseslint.config(
               regex: '^preact(/|$)',
               message: 'Application layer must not import Preact.',
             },
+            {
+              regex: '^node:',
+              message: 'Game code runs in the browser; Node modules are for build tools only.',
+            },
           ],
         },
       ],
@@ -97,6 +117,62 @@ export default tseslint.config(
       globals: {
         ...globals.browser,
       },
+    },
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^node:',
+              message: 'Game code runs in the browser; Node modules are for build tools only.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/sw/**/*.ts'],
+    languageOptions: {
+      globals: {
+        ...globals.serviceworker,
+      },
+    },
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'process',
+        'Buffer',
+        'require',
+        'global',
+        '__dirname',
+        '__filename',
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)(domain|application|presentation)(/|$)',
+              message: 'The service worker stands alone; it must not import game code.',
+            },
+            {
+              regex: '^node:',
+              message: 'Game code runs in the browser; Node modules are for build tools only.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
