@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGameSession, type GameSession } from './gameSession';
-import { CAREER_KEY, SETTINGS_KEY, type SaveStore } from './savedGame';
+import { TRANSFER_FIRST_EVENING, TRANSFER_PRICE } from '../../domain/economy/transfer';
+import { CAREER_KEY, encodeSavedCareer, SETTINGS_KEY, type SaveStore } from './savedGame';
 
 function memoryStore(): SaveStore & { readonly kept: Map<string, string> } {
   const kept = new Map<string, string>();
@@ -139,5 +140,40 @@ describe('a kept career', () => {
     expect(reloaded.locale).toBe('ru');
     expect(reloaded.muted).toBe(true);
     expect(reloaded.volume).toBe(0.3);
+  });
+
+  it('ends the career with a signed transfer and keeps the ending between visits', () => {
+    const store = memoryStore();
+    const saved = { balance: TRANSFER_PRICE + 500, blueprints: [] };
+    store.write(
+      CAREER_KEY,
+      encodeSavedCareer({
+        seed: 5,
+        dayNumber: TRANSFER_FIRST_EVENING,
+        career: saved,
+        evening: null,
+      }),
+    );
+    const session = createGameSession('en', 5, store);
+    session.petitionTransfer();
+    expect(session.getSnapshot().career.transferred).not.toBe(true);
+
+    session.finishDay();
+    const signed = session.petitionTransfer().snapshot;
+    expect(signed.career.transferred).toBe(true);
+    expect(signed.career.balance).toBe(
+      (signed.evening?.ledger.balanceAfter ?? Number.NaN) - TRANSFER_PRICE,
+    );
+    const stayed = session.startNextDay().snapshot.shift;
+    expect(stayed.dayNumber).toBe(TRANSFER_FIRST_EVENING);
+    expect(stayed.phase).toBe('day_complete');
+
+    const reloaded = createGameSession('en', 99, store).getSnapshot();
+    expect(reloaded.career).toEqual(signed.career);
+    expect(reloaded.shift.phase).toBe('day_complete');
+
+    session.restartShiftOne();
+    expect(session.getSnapshot().career.transferred).not.toBe(true);
+    expect(store.kept.has(CAREER_KEY)).toBe(false);
   });
 });

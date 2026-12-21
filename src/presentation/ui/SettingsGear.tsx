@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GameSession, GameSnapshot } from '../../application/session/gameSession';
-import { startOverStep } from './startOverPress';
-
-/** How long "Start over" waits for its second press before it calms down again. */
-const START_OVER_CONFIRM_MS = 4000;
+import { useTwoPressConfirm } from './useTwoPressConfirm';
 
 interface SettingsGearProps {
   readonly session: GameSession;
@@ -31,32 +28,24 @@ export function SettingsGear({
 }: SettingsGearProps) {
   const { text, muted, volume } = snapshot;
   const [open, setOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const gearRef = useRef<HTMLButtonElement | null>(null);
-  const armedAtRef = useRef<number | null>(null);
   const volumePct = Math.round(volume * 100);
   // Babushka's kitchen has no career to lose yet.
   const canStartOver = snapshot.shift.directive.inspector === 'ministry';
 
-  useEffect(() => {
-    if (!open) {
-      setConfirming(false);
-    }
-  }, [open]);
+  const startOver = useTwoPressConfirm(() => {
+    setOpen(false);
+    onStartOver();
+  });
+  const { confirming } = startOver;
 
   useEffect(() => {
-    if (!confirming) {
-      armedAtRef.current = null;
-      return undefined;
+    if (!open) {
+      startOver.reset();
     }
-    const calm = window.setTimeout(() => {
-      setConfirming(false);
-    }, START_OVER_CONFIRM_MS);
-    return () => {
-      window.clearTimeout(calm);
-    };
-  }, [confirming]);
+    // Only closing the panel disarms it; the hook's functions change every render.
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -172,22 +161,8 @@ export function SettingsGear({
               data-testid="start-over"
               // The visible prompt is spoken once, by the status line below.
               aria-label={text.startOverLabel}
-              onKeyDown={(event) => {
-                // A held Enter repeats clicks; only a fresh press counts.
-                if (event.repeat) {
-                  event.preventDefault();
-                }
-              }}
-              onClick={(event) => {
-                const step = startOverStep(armedAtRef.current, event.timeStamp);
-                if (step === 'arm') {
-                  armedAtRef.current = event.timeStamp;
-                  setConfirming(true);
-                } else if (step === 'start_over') {
-                  setOpen(false);
-                  onStartOver();
-                }
-              }}
+              onKeyDown={startOver.onKeyDown}
+              onClick={startOver.onClick}
             >
               {confirming ? text.startOverConfirm : text.startOverLabel}
             </button>

@@ -26,7 +26,7 @@ function table(player: PlayerModel, days: readonly SimDay[]): string {
       cell('short', d.shortfall),
       cell('net', d.net, 4),
       cell('balance', d.balance, 5),
-      cell('bought', d.bought ?? '-', 0),
+      cell('bought', d.transferred ? 'transfer' : (d.bought ?? '-'), 0),
     ].join('  '),
   );
   const head = `${player.name}: ${String(player.secondsPerPotato)} s a raw potato, ${String(
@@ -45,6 +45,7 @@ describe('career balance', () => {
         if (player !== STRUGGLING) {
           expect(days.every((d) => d.shortfall === 0)).toBe(true);
           expect(days.every((d) => d.balance >= 0)).toBe(true);
+          expect(days.some((d) => d.transferred)).toBe(true);
         }
         if (player === AVERAGE) {
           const deskDays = days.filter((d) => d.dayNumber < LINE_SHIFT_FIRST_DAY);

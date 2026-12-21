@@ -7,6 +7,8 @@ export interface CareerState {
   /** Can go below zero when upkeep outruns pay; requisitions need enough to cover the price. */
   readonly balance: number;
   readonly blueprints: readonly BlueprintId[];
+  /** Set once the player has bought the transfer off the line, which ends the career. */
+  readonly transferred?: boolean;
 }
 
 export const NEW_CAREER: CareerState = { balance: 0, blueprints: [] };

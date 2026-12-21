@@ -13,6 +13,7 @@ import {
   type CareerState,
   type DayLedger,
 } from '../../domain/economy/career';
+import { petitionForTransfer } from '../../domain/economy/transfer';
 import { createLoadout } from '../../domain/economy/loadout';
 import { reopenClosedDay, tallyClosedDay } from '../../domain/engine/closedDay';
 import { clearLineJam, tickShift } from '../../domain/engine/lineShift';
@@ -95,6 +96,8 @@ export interface GameSession {
   prepareAhead: () => void;
   /** Buys a blueprint from tonight's offer; a no-op if it isn't allowed. */
   requisition: (blueprint: BlueprintId) => SessionActionResult;
+  /** Signs the transfer petition on an evening the player can afford it, ending the career. */
+  petitionTransfer: () => SessionActionResult;
   startNextDay: () => SessionActionResult;
   restartShiftOne: () => SessionActionResult;
   jumpToDay: (dayNumber: number) => SessionActionResult;
@@ -282,7 +285,19 @@ export function createGameSession(
       }
       return { snapshot: getSnapshot(), events: [] };
     },
-    startNextDay: () => beginDay(shift.dayNumber + 1),
+    petitionTransfer: () => {
+      const next = evening === null ? career : petitionForTransfer(career, shift.dayNumber);
+      if (next !== career) {
+        career = next;
+        saveCareer();
+      }
+      return { snapshot: getSnapshot(), events: [] };
+    },
+    // A transferred career has no next shift; only starting over leaves the ending.
+    startNextDay: () =>
+      career.transferred === true
+        ? { snapshot: getSnapshot(), events: [] }
+        : beginDay(shift.dayNumber + 1),
     restartShiftOne: () => {
       career = NEW_CAREER;
       return beginDay(1);

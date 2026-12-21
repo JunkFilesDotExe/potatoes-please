@@ -80,8 +80,9 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const { text, shift, tuberSummary } = snapshot;
   const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
   const jamKind = jammedStation(shift, jamNode);
+  const ended = snapshot.career.transferred === true;
   const deskBusy =
-    shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || jamKind !== null;
+    ended || shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || jamKind !== null;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
   const counterQuip =
     !conscription || conscriptionStage === null || conscriptionStage === 'pause'
@@ -95,7 +96,11 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const handHint = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
 
   useLineClock(
-    shift.phase === 'active' && shift.directive.shiftSeconds !== null && !memoOpen && !devOpen,
+    !ended &&
+      shift.phase === 'active' &&
+      shift.directive.shiftSeconds !== null &&
+      !memoOpen &&
+      !devOpen,
     (seconds) => {
       const outcome = session.tick(seconds);
       const bumpRevision = outcome.events.some((event) => event.type === 'TuberArrived');
@@ -158,7 +163,9 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
       <LineStrip
         text={text}
         shift={shift}
-        disabled={memoOpen || devOpen || carrying || shift.phase !== 'active' || jamKind !== null}
+        disabled={
+          ended || memoOpen || devOpen || carrying || shift.phase !== 'active' || jamKind !== null
+        }
         onOpenJam={setJamNode}
       />
 
@@ -199,7 +206,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
           quotaTarget={shift.directive.quotaTarget}
           open={memoOpen}
           onToggle={() => {
-            if (carrying || conscription) {
+            if (carrying || conscription || ended) {
               return;
             }
             setDevOpen(false);
@@ -277,7 +284,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
           />
         ) : null}
 
-        {shift.phase === 'day_complete' ? (
+        {ended || shift.phase === 'day_complete' ? (
           <EveningOverlay
             session={session}
             snapshot={snapshot}

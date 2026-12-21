@@ -104,6 +104,20 @@ export const EN_MESSAGES: LocalizedText = {
     skip: (nextDay) => `Take nothing, start Day ${String(nextDay)}`,
     kitHeading: 'Your Kit',
   },
+  transfer: {
+    heading: 'Transfer Petition',
+    lead: (price) =>
+      `A desk at the Department of Potato Statistics, for ${formatCredits('en', price)}. Signing ends your time on the line.`,
+    sign: 'Sign the petition',
+    signConfirm: 'Press again to sign',
+    short: (missing) => `${formatCredits('en', missing)} short`,
+    endingHeading: 'Transfer Approved',
+    endingBody:
+      'The Ministry approves your petition. From tomorrow you count potatoes on paper, at a desk with a chair.',
+    endingStats: (days, savings) =>
+      `Days on the line: ${String(days)}. Left on the books: ${formatCredits('en', savings)}.`,
+    newCareer: 'Start a new career',
+  },
   blueprints: {
     bourgeois_peeler: {
       name: 'Bourgeois Y-Peeler',

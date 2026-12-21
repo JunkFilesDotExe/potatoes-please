@@ -7,6 +7,7 @@ import {
   type CareerState,
 } from '../../src/domain/economy/career';
 import { createLoadout } from '../../src/domain/economy/loadout';
+import { canPetitionForTransfer, petitionForTransfer } from '../../src/domain/economy/transfer';
 import { clearLineJam, tickShift } from '../../src/domain/engine/lineShift';
 import {
   cleanCurrentTuberDefects,
@@ -42,6 +43,8 @@ export interface SimDay {
   readonly net: number;
   readonly balance: number;
   readonly bought: BlueprintId | null;
+  /** The player signed the transfer this evening, which ends the run. */
+  readonly transferred: boolean;
 }
 
 /**
@@ -138,8 +141,8 @@ function playDay(
 }
 
 /**
- * Plays a career from day 1, buying by `BUY_ORDER` each evening. It yields between days so a long
- * run doesn't starve the test runner.
+ * Plays a career from day 1, buying by `BUY_ORDER` each evening and signing the transfer as soon
+ * as it can, which ends the run. It yields between days so a long run doesn't starve the runner.
  */
 export async function simulateCareer(
   player: PlayerModel,
@@ -171,6 +174,10 @@ export async function simulateCareer(
     if (bought !== null) {
       career = requisitionBlueprint(career, offer, bought);
     }
+    const transferred = canPetitionForTransfer(career, dayNumber);
+    if (transferred) {
+      career = petitionForTransfer(career, dayNumber);
+    }
     result.push({
       dayNumber,
       quota: state.directive.quotaTarget,
@@ -184,7 +191,11 @@ export async function simulateCareer(
       net: closed.ledger.net,
       balance: career.balance,
       bought,
+      transferred,
     });
+    if (transferred) {
+      break;
+    }
   }
   return result;
 }

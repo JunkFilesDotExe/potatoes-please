@@ -55,6 +55,15 @@ describe('saved careers', () => {
     expect(decodeSavedCareer(encodeSavedCareer(eveningSave))).toEqual(eveningSave);
     const morning: SavedCareer = { ...eveningSave, dayNumber: 5, evening: null };
     expect(decodeSavedCareer(encodeSavedCareer(morning))).toEqual(morning);
+    const ended: SavedCareer = {
+      ...eveningSave,
+      career: { ...eveningSave.career, transferred: true },
+    };
+    expect(decodeSavedCareer(encodeSavedCareer(ended))).toEqual(ended);
+    const odd = tamper((value) => {
+      (value.career as Record<string, unknown>).transferred = 'yes';
+    });
+    expect(decodeSavedCareer(odd)?.career.transferred).toBeUndefined();
   });
 
   it('starts fresh from nothing, garbage or another version', () => {
@@ -80,6 +89,18 @@ describe('saved careers', () => {
     expect(decodeSavedCareer(withKit(['soaking_tub', 'soaking_tub']))).toBeNull();
     expect(decodeSavedCareer(withKit(['recirculator']))).toBeNull();
     expect(decodeSavedCareer(withKit(['peeler_drum', 'recirculator']))).not.toBeNull();
+  });
+
+  it('keeps an ended career on its last day when its evening is lost', () => {
+    const ended = tamper((value) => {
+      (value.career as Record<string, unknown>).transferred = true;
+      (value.evening as Record<string, unknown>).requisitioned = 'gold_spoon';
+    });
+    expect(decodeSavedCareer(ended)).toMatchObject({
+      dayNumber: eveningSave.dayNumber,
+      evening: null,
+      career: { transferred: true },
+    });
   });
 
   it("drops an evening that doesn't add up and keeps the career for the next morning", () => {

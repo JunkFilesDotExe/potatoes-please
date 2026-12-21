@@ -4,8 +4,9 @@ export const START_OVER_SETTLE_MS = 600;
 export type StartOverStep = 'arm' | 'start_over' | 'ignore';
 
 /**
- * Decides what a press on "Start over" does. The first press only arms it; the career is dropped
- * on a deliberate second press, never on the tail of a double-click or a quick double tap.
+ * Decides what a press on "Start over" (or any other button that ends a career) does. The first
+ * press only arms it; the career ends on a deliberate second press, never on the tail of a
+ * double-click or a quick double tap.
  */
 export function startOverStep(armedAt: number | null, now: number): StartOverStep {
   if (armedAt === null) {
