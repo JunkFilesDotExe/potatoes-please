@@ -5,6 +5,8 @@ import { simulateCareer, type PlayerModel, type SimDay } from './careerSim';
 const SKILLED: PlayerModel = { name: 'skilled', secondsPerPotato: 10, sloppiness: 0.05 };
 const AVERAGE: PlayerModel = { name: 'average', secondsPerPotato: 16, sloppiness: 0.12 };
 const STRUGGLING: PlayerModel = { name: 'struggling', secondsPerPotato: 24, sloppiness: 0.25 };
+/** Pots half its potatoes unfinished: the Ministry should let this one go. */
+const CARELESS: PlayerModel = { name: 'careless', secondsPerPotato: 20, sloppiness: 0.5 };
 const DAYS = 25;
 /** A desk day (no clock) should fit a short sitting for an average player. */
 const LONGEST_DESK_DAY_SECONDS = 7 * 60;
@@ -26,7 +28,7 @@ function table(player: PlayerModel, days: readonly SimDay[]): string {
       cell('short', d.shortfall),
       cell('net', d.net, 4),
       cell('balance', d.balance, 5),
-      cell('bought', d.transferred ? 'transfer' : (d.bought ?? '-'), 0),
+      cell('bought', d.dismissed ? 'dismissed' : d.transferred ? 'transfer' : (d.bought ?? '-'), 0),
     ].join('  '),
   );
   const head = `${player.name}: ${String(player.secondsPerPotato)} s a raw potato, ${String(
@@ -36,13 +38,16 @@ function table(player: PlayerModel, days: readonly SimDay[]): string {
 }
 
 describe('career balance', () => {
-  for (const player of [SKILLED, AVERAGE, STRUGGLING]) {
+  for (const player of [SKILLED, AVERAGE, STRUGGLING, CARELESS]) {
+    const judged = player === SKILLED || player === AVERAGE || player === CARELESS;
     it(
-      player === STRUGGLING ? `prints ${player.name}` : `plays ${player.name}`,
+      judged ? `plays ${player.name}` : `prints ${player.name}`,
       async () => {
         const days = await simulateCareer(player, DAYS);
         console.log(table(player, days));
-        if (player !== STRUGGLING) {
+        if (player === CARELESS) {
+          expect(days.some((d) => d.dismissed)).toBe(true);
+        } else if (player !== STRUGGLING) {
           expect(days.every((d) => d.shortfall === 0)).toBe(true);
           expect(days.every((d) => d.balance >= 0)).toBe(true);
           expect(days.some((d) => d.transferred)).toBe(true);
