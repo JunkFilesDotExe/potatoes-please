@@ -94,3 +94,9 @@ export const RETRY_DELAY_MS = 500;
 export function worthRetrying(status: number): boolean {
   return status >= 500;
 }
+
+/**
+ * How long a visit waits for the page from the network before opening the kept copy. Online the
+ * network's page wins, so a new version reaches players even if its worker failed to install.
+ */
+export const PAGE_NETWORK_TIMEOUT_MS = 3000;

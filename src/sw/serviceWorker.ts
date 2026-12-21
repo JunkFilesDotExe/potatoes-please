@@ -4,11 +4,12 @@ import {
   cachePrefixFor,
   FETCH_ATTEMPTS,
   isOptionalShellFile,
-  RETRY_DELAY_MS,
-  worthRetrying,
+  PAGE_NETWORK_TIMEOUT_MS,
   readWorkerMessage,
+  RETRY_DELAY_MS,
   routeRequest,
   staleCaches,
+  worthRetrying,
   type AudioFormat,
 } from './precachePlan';
 
@@ -127,6 +128,56 @@ function asPage(response: Response): Response {
     : response;
 }
 
+const TIMED_OUT = Symbol('timed out');
+
+/**
+ * The game's page: from the network when it answers in time, so a new version reaches players
+ * even if its worker never managed to install; the kept copy offline, on a slow line or after a
+ * server error. The network's page is never kept, since the kept files must match the kept page.
+ */
+async function fromPage(request: Request): Promise<Response> {
+  // Past the browser's HTTP cache, which a host may let hold the page for minutes after a deploy.
+  const stop = new AbortController();
+  const network = fetch(request.url, { cache: 'no-cache', signal: stop.signal });
+  const failed = network.then(
+    () => false,
+    () => true,
+  );
+  const first = await Promise.race([
+    network.catch(() => null),
+    pause(PAGE_NETWORK_TIMEOUT_MS).then(() => TIMED_OUT),
+  ]);
+  if (first instanceof Response && first.ok) {
+    return asPage(first);
+  }
+  const kept = await caches.match(scoped(PAGE), { cacheName: SHELL_CACHE });
+  if (kept !== undefined) {
+    // Don't let a slow line keep downloading a page that won't be shown.
+    stop.abort();
+    return asPage(kept);
+  }
+  if (first instanceof Response) {
+    return asPage(first);
+  }
+  // Nothing kept: wait for the network after all, however slow.
+  return (await failed) ? Response.error() : asPage(await network);
+}
+
+/**
+ * A script or style this version doesn't list: likely one a newer page from the network asks
+ * for. A waiting newer version may already keep it, which matters if the line drops mid-visit.
+ */
+async function fromAnyKept(path: string, request: Request): Promise<Response> {
+  const names = (await caches.keys()).filter((name) => name.startsWith(prefix));
+  for (const name of names) {
+    const kept = await caches.match(scoped(path), { cacheName: name });
+    if (kept !== undefined) {
+      return kept;
+    }
+  }
+  return fetch(request);
+}
+
 async function fromShell(path: string, request: Request): Promise<Response> {
   const kept = await caches.match(scoped(path), { cacheName: SHELL_CACHE });
   return kept ?? fetch(request);
@@ -182,10 +233,12 @@ worker.addEventListener('fetch', (event) => {
   const path = new URL(request.url).pathname.slice(new URL(scope).pathname.length);
   const route = routeRequest(path, request.mode === 'navigate', __SW_SHELL__, __SW_AUDIO__);
   if (route === 'page') {
-    event.respondWith(fromShell(PAGE, request).then(asPage));
+    event.respondWith(fromPage(request));
   } else if (route === 'shell') {
     event.respondWith(fromShell(path, request));
   } else if (route === 'audio') {
     event.respondWith(fromAudio(path, event));
+  } else if (request.mode !== 'navigate' && path.startsWith('assets/')) {
+    event.respondWith(fromAnyKept(path, request));
   }
 });
