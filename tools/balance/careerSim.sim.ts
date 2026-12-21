@@ -5,7 +5,7 @@ import { simulateCareer, type PlayerModel, type SimDay } from './careerSim';
 const SKILLED: PlayerModel = { name: 'skilled', secondsPerPotato: 10, sloppiness: 0.05 };
 const AVERAGE: PlayerModel = { name: 'average', secondsPerPotato: 16, sloppiness: 0.12 };
 const STRUGGLING: PlayerModel = { name: 'struggling', secondsPerPotato: 24, sloppiness: 0.25 };
-const DAYS = 15;
+const DAYS = 25;
 /** A desk day (no clock) should fit a short sitting for an average player. */
 const LONGEST_DESK_DAY_SECONDS = 7 * 60;
 
@@ -39,8 +39,8 @@ describe('career balance', () => {
   for (const player of [SKILLED, AVERAGE, STRUGGLING]) {
     it(
       player === STRUGGLING ? `prints ${player.name}` : `plays ${player.name}`,
-      () => {
-        const days = simulateCareer(player, DAYS);
+      async () => {
+        const days = await simulateCareer(player, DAYS);
         console.log(table(player, days));
         if (player !== STRUGGLING) {
           expect(days.every((d) => d.shortfall === 0)).toBe(true);
