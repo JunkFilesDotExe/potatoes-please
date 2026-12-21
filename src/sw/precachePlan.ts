@@ -77,3 +77,20 @@ export function routeRequest(
   }
   return audio.includes(path) ? 'audio' : 'network';
 }
+
+/**
+ * Shell files the game opens without: the manifest and the home screen icons. A version whose
+ * icon fails to download still installs; one missing its page, script or styles doesn't.
+ */
+export function isOptionalShellFile(path: string): boolean {
+  return path === 'manifest.webmanifest' || path.startsWith('icons/');
+}
+
+/** How often a download is tried while installing, and how long to wait between tries. */
+export const FETCH_ATTEMPTS = 3;
+export const RETRY_DELAY_MS = 500;
+
+/** A server error may pass; a missing file won't. */
+export function worthRetrying(status: number): boolean {
+  return status >= 500;
+}

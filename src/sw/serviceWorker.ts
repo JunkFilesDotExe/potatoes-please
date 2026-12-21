@@ -2,6 +2,10 @@
 import {
   audioForFormat,
   cachePrefixFor,
+  FETCH_ATTEMPTS,
+  isOptionalShellFile,
+  RETRY_DELAY_MS,
+  worthRetrying,
   readWorkerMessage,
   routeRequest,
   staleCaches,
@@ -30,11 +34,40 @@ function fresh(path: string): Request {
   return new Request(scoped(path), { cache: 'reload' });
 }
 
-/** Keeps the page under the scope; a host that won't serve a folder still serves it by name. */
-async function cachePage(cache: Cache): Promise<void> {
-  for (const path of [PAGE, 'index.html']) {
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Downloads a shell file, trying again after a dropped connection or a server error. */
+async function download(path: string): Promise<Response> {
+  for (let attempt = 1; ; attempt += 1) {
     try {
       const response = await fetch(fresh(path));
+      if (!worthRetrying(response.status) || attempt >= FETCH_ATTEMPTS) {
+        return response;
+      }
+    } catch (error) {
+      if (attempt >= FETCH_ATTEMPTS) {
+        throw error;
+      }
+    }
+    await pause(RETRY_DELAY_MS * attempt);
+  }
+}
+
+async function keepFile(cache: Cache, path: string): Promise<void> {
+  const response = await download(path);
+  if (!response.ok) {
+    throw new Error(`${path} could not be downloaded (${String(response.status)}).`);
+  }
+  await cache.put(scoped(path), response);
+}
+
+/** Keeps the page under the scope; a host that won't serve a folder still serves it by name. */
+async function keepPage(cache: Cache): Promise<void> {
+  for (const path of [PAGE, 'index.html']) {
+    try {
+      const response = await download(path);
       if (response.ok) {
         await cache.put(scoped(PAGE), response);
         return;
@@ -46,11 +79,22 @@ async function cachePage(cache: Cache): Promise<void> {
   throw new Error('The game page could not be fetched.');
 }
 
-/** The page, scripts, styles, manifest and icons, so the game opens with no network at all. */
+/**
+ * The page, scripts, styles, manifest and icons, so the game opens with no network at all. The
+ * manifest and icons may fail without stopping the install; anything the game needs to run may
+ * not, so a broken version never replaces a working one.
+ */
 async function cacheShell(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
   const files = __SW_SHELL__.filter((path) => path !== PAGE);
-  await Promise.all([cache.addAll(files.map(fresh)), cachePage(cache)]);
+  await Promise.all([
+    keepPage(cache),
+    ...files.map((path) =>
+      isOptionalShellFile(path)
+        ? keepFile(cache, path).catch(() => undefined)
+        : keepFile(cache, path),
+    ),
+  ]);
 }
 
 /** Fetches the clips in this browser's encoding that aren't kept yet; offline, it tries next visit. */
