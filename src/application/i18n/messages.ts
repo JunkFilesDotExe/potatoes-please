@@ -66,6 +66,18 @@ export interface LocalizedText {
     readonly skip: (nextDay: number) => string;
     readonly kitHeading: string;
   };
+  /** The way off the line, offered on late evenings, and the ending it leads to. */
+  readonly transfer: {
+    readonly heading: string;
+    readonly lead: (price: number) => string;
+    readonly sign: string;
+    readonly signConfirm: string;
+    readonly short: (missing: number) => string;
+    readonly endingHeading: string;
+    readonly endingBody: string;
+    readonly endingStats: (daysOnLine: number, savings: number) => string;
+    readonly newCareer: string;
+  };
   readonly blueprints: Readonly<
     Record<BlueprintId, { readonly name: string; readonly effect: string; readonly flavor: string }>
   >;

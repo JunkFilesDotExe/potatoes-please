@@ -657,6 +657,40 @@ body,
   color: var(--stamp-red);
 }
 
+/* The transfer petition under a late evening's books, and the ending it leads to. */
+.transfer-slip {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px dashed #a89270;
+  border-radius: 6px;
+}
+
+.transfer-heading {
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+}
+
+.transfer-lead {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.transfer-sign-btn {
+  width: 100%;
+}
+
+.transfer-sign-btn.is-confirming {
+  border-color: #8a2a1f;
+  background: #b23a2a;
+  color: #fff4e6;
+}
+
+.transfer-sign-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* The requisition desk: tonight's blueprints as cyanotype prints, white lines on Prussian blue. */
 .requisition-desk {
   display: flex;
@@ -841,6 +875,11 @@ body,
 .summary-card.is-desk .requisition-desk {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+.summary-card.is-desk .transfer-slip {
+  flex: 0 0 auto;
+  margin: 10px 0 0;
 }
 
 .summary-card.is-desk .blueprint-list {

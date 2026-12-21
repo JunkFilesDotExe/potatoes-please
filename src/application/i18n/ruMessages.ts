@@ -104,6 +104,20 @@ export const RU_MESSAGES: LocalizedText = {
     skip: (nextDay) => `Ничего не брать, начать день ${String(nextDay)}`,
     kitHeading: 'Ваше снаряжение',
   },
+  transfer: {
+    heading: 'Прошение о переводе',
+    lead: (price) =>
+      `Стол в Отделе картофельной статистики за ${formatCredits('ru', price)}. Подпишешь, и уйдёшь с линии насовсем.`,
+    sign: 'Подписать прошение',
+    signConfirm: 'Нажмите ещё раз, чтобы подписать',
+    short: (missing) => `Не хватает ${formatCredits('ru', missing)}`,
+    endingHeading: 'Перевод одобрен',
+    endingBody:
+      'Министерство одобрило прошение. С завтрашнего дня ты будешь считать картошку на бумаге, за столом и на стуле.',
+    endingStats: (days, savings) =>
+      `Дней на линии: ${String(days)}. Осталось на счету: ${formatCredits('ru', savings)}.`,
+    newCareer: 'Начать новую карьеру',
+  },
   blueprints: {
     bourgeois_peeler: {
       name: 'Буржуйская овощечистка',

@@ -7,6 +7,8 @@ import type { ShiftState } from '../../domain/engine/shiftEngine';
 import type { InspectorMood } from '../../domain/rules/directives';
 import { InspectorPortrait } from '../portraits/InspectorPortrait';
 import { RequisitionDesk } from './RequisitionDesk';
+import { TransferPetition } from './TransferPetition';
+import { transferOffered } from '../../domain/economy/transfer';
 
 interface DaySummaryModalProps {
   readonly shift: ShiftState;
@@ -14,6 +16,7 @@ interface DaySummaryModalProps {
   readonly career: CareerState;
   readonly text: LocalizedText;
   readonly onRequisition: (blueprint: BlueprintId) => void;
+  readonly onTransfer: () => void;
   readonly onNextDay: () => void;
 }
 
@@ -39,6 +42,7 @@ export function DaySummaryModal({
   career,
   text,
   onRequisition,
+  onTransfer,
   onNextDay,
 }: DaySummaryModalProps) {
   const [atDesk, setAtDesk] = useState(false);
@@ -73,6 +77,14 @@ export function DaySummaryModal({
             onRequisition={onRequisition}
             onNextDay={onNextDay}
           />
+          {transferOffered(shift.dayNumber) ? (
+            <TransferPetition
+              text={text}
+              career={career}
+              dayNumber={shift.dayNumber}
+              onSign={onTransfer}
+            />
+          ) : null}
         </div>
       </section>
     );
@@ -146,6 +158,15 @@ export function DaySummaryModal({
             <dd data-testid="ledger-balance">{text.formatCredits(ledger.balanceAfter)}</dd>
           </div>
         </dl>
+
+        {transferOffered(shift.dayNumber) ? (
+          <TransferPetition
+            text={text}
+            career={career}
+            dayNumber={shift.dayNumber}
+            onSign={onTransfer}
+          />
+        ) : null}
 
         <div class="summary-actions">
           <button
