@@ -4,7 +4,7 @@ import { detectPreferredFormat } from './presentation/audio/audioEngine';
 import { createBrowserStore } from './presentation/browserStore';
 import { registerServiceWorker } from './presentation/pwa/registerServiceWorker';
 import './presentation/styles/app.css';
-import { App } from './presentation/ui/App';
+import { GameShell } from './presentation/ui/GameShell';
 
 const rootElement = document.getElementById('app');
 
@@ -19,5 +19,5 @@ const devMode =
 // Playtest builds keep their own saves, so dev shortcuts never write over a real career.
 const store = createBrowserStore(devMode ? 'dev:' : '');
 
-render(<App initialLocale={initialLocale} devMode={devMode} store={store} />, rootElement);
+render(<GameShell initialLocale={initialLocale} devMode={devMode} store={store} />, rootElement);
 registerServiceWorker(detectPreferredFormat());

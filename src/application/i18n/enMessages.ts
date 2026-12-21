@@ -127,6 +127,11 @@ export const EN_MESSAGES: LocalizedText = {
       `Days on the line: ${String(days)}. Owed to the Ministry: ${formatCredits('en', debt)}.`,
     lastBooks: (net) => `The last day's books closed at ${formatCredits('en', net)}.`,
   },
+  otherTab: {
+    heading: 'Open in another tab',
+    body: 'This career was just saved from another tab, so this one has stopped keeping your progress. Reload to carry on from the newest save.',
+    reload: 'Reload here',
+  },
   blueprints: {
     bourgeois_peeler: {
       name: 'Bourgeois Y-Peeler',

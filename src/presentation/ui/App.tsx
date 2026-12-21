@@ -33,9 +33,11 @@ interface AppProps {
   readonly devMode?: boolean;
   /** Where settings and the career are kept between visits; nothing is kept without one. */
   readonly store?: SaveStore;
+  /** Holds the game still: the clock, the desk and the sound (another tab has the career). */
+  readonly suspended?: boolean;
 }
 
-export function App({ initialLocale, devMode = false, store }: AppProps) {
+export function App({ initialLocale, devMode = false, store, suspended = false }: AppProps) {
   const [session] = useState(() => createGameSession(initialLocale, undefined, store));
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() => session.getSnapshot());
   const [tuberRevision, setTuberRevision] = useState(0);
@@ -49,7 +51,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const [jamNode, setJamNode] = useState<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [accepted, stampAccepted] = useAcceptedStamp();
-  const audio = useDeskAudio(session, snapshot.muted, snapshot.volume);
+  const audio = useDeskAudio(session, snapshot.muted || suspended, snapshot.volume);
 
   useRoomTheme(snapshot.shift.directive.inspector);
 
@@ -81,8 +83,9 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const peelerUnlocked = shift.availableTools.includes('bourgeois_peeler');
   const jamKind = jammedStation(shift, jamNode);
   const ended = snapshot.career.ending !== undefined;
+  const paused = ended || suspended;
   const deskBusy =
-    ended || shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || jamKind !== null;
+    paused || shift.phase !== 'active' || shift.deskEmpty || memoOpen || devOpen || !!jamKind;
   const conscription = shift.phase === 'day_complete' && isConscriptionAfter(shift.dayNumber);
   const counterQuip =
     !conscription || conscriptionStage === null || conscriptionStage === 'pause'
@@ -96,7 +99,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
   const handHint = !firstPotato || carrying ? null : untouched ? text.boardHint : text.carryHint;
 
   useLineClock(
-    !ended &&
+    !paused &&
       shift.phase === 'active' &&
       shift.directive.shiftSeconds !== null &&
       !memoOpen &&
@@ -164,7 +167,7 @@ export function App({ initialLocale, devMode = false, store }: AppProps) {
         text={text}
         shift={shift}
         disabled={
-          ended || memoOpen || devOpen || carrying || shift.phase !== 'active' || jamKind !== null
+          paused || memoOpen || devOpen || carrying || shift.phase !== 'active' || jamKind !== null
         }
         onOpenJam={setJamNode}
       />
