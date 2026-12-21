@@ -186,6 +186,32 @@ function readEvening(
   return offer.includes(requisitioned) ? evening : null;
 }
 
+/**
+ * Keeps a career saved by a newer version of the game safe from this one: an older copy (an old
+ * tab, or an offline visit still on the old version) can't read it, so it must not write over it
+ * either. Saves elsewhere, like the settings, pass through.
+ */
+export function protectNewerSave(store: SaveStore): SaveStore {
+  const kept = parseJson(store.read(CAREER_KEY));
+  const newer = isFields(kept) && typeof kept.version === 'number' && kept.version > SAVE_VERSION;
+  if (!newer) {
+    return store;
+  }
+  return {
+    read: store.read,
+    write: (key, value) => {
+      if (key !== CAREER_KEY) {
+        store.write(key, value);
+      }
+    },
+    remove: (key) => {
+      if (key !== CAREER_KEY) {
+        store.remove(key);
+      }
+    },
+  };
+}
+
 /** Reads a kept career, or null when there is none or it can't be trusted. */
 export function decodeSavedCareer(raw: string | null): SavedCareer | null {
   const value = parseJson(raw);

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { draftBlueprints } from '../../domain/economy/career';
 import {
+  CAREER_KEY,
   decodeSavedCareer,
   decodeSavedSettings,
   encodeSavedCareer,
   encodeSavedSettings,
+  protectNewerSave,
+  SETTINGS_KEY,
+  type SaveStore,
   type SavedCareer,
 } from './savedGame';
 
@@ -145,5 +149,26 @@ describe('saved settings', () => {
     expect(decodeSavedSettings(null)).toBeNull();
     expect(decodeSavedSettings('{"locale":"de","muted":false,"volume":0.5}')).toBeNull();
     expect(decodeSavedSettings('{"locale":"en","muted":false,"volume":3}')).toBeNull();
+  });
+
+  it('never writes over a career saved by a newer version of the game', () => {
+    const kept = new Map<string, string>([[CAREER_KEY, JSON.stringify({ version: 99 })]]);
+    const raw: SaveStore = {
+      read: (key) => kept.get(key) ?? null,
+      write: (key, value) => {
+        kept.set(key, value);
+      },
+      remove: (key) => {
+        kept.delete(key);
+      },
+    };
+    const guarded = protectNewerSave(raw);
+    guarded.write(CAREER_KEY, encodeSavedCareer(eveningSave));
+    guarded.remove(CAREER_KEY);
+    guarded.write(SETTINGS_KEY, 'settings');
+    expect(kept.get(CAREER_KEY)).toBe(JSON.stringify({ version: 99 }));
+    expect(kept.get(SETTINGS_KEY)).toBe('settings');
+    kept.set(CAREER_KEY, encodeSavedCareer(eveningSave));
+    expect(protectNewerSave(raw)).toBe(raw);
   });
 });
