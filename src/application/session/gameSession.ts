@@ -38,6 +38,7 @@ import {
   decodeSavedCareer,
   decodeSavedSettings,
   encodeSavedCareer,
+  protectNewerSave,
   encodeSavedSettings,
   kitBeforeTonight,
   offerForEvening,
@@ -132,8 +133,9 @@ const NO_STORE: SaveStore = {
 export function createGameSession(
   initialLocale: Locale,
   initialSeed = 2026,
-  store: SaveStore = NO_STORE,
+  given: SaveStore = NO_STORE,
 ): GameSession {
+  const store = protectNewerSave(given);
   const settings = decodeSavedSettings(store.read(SETTINGS_KEY));
   const saved = decodeSavedCareer(store.read(CAREER_KEY));
   let locale: Locale = settings?.locale ?? initialLocale;

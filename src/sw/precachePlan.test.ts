@@ -3,10 +3,12 @@ import {
   audioForFormat,
   cacheAudioMessage,
   cachePrefixFor,
+  isOptionalShellFile,
   readWorkerMessage,
   routeRequest,
   SKIP_WAITING_MESSAGE,
   staleCaches,
+  worthRetrying,
 } from './precachePlan';
 
 describe('precache plan', () => {
@@ -55,5 +57,21 @@ describe('routeRequest', () => {
     expect(routeRequest('audio/knock.ogg', false, shell, audio)).toBe('audio');
     expect(routeRequest('audio/missing.ogg', false, shell, audio)).toBe('network');
     expect(routeRequest('assets/index-old.js', false, shell, audio)).toBe('network');
+  });
+});
+
+describe('install', () => {
+  it('lets only the manifest and icons fail to download', () => {
+    expect(isOptionalShellFile('icons/icon-192.png')).toBe(true);
+    expect(isOptionalShellFile('manifest.webmanifest')).toBe(true);
+    expect(isOptionalShellFile('./')).toBe(false);
+    expect(isOptionalShellFile('assets/index-abc.js')).toBe(false);
+    expect(isOptionalShellFile('assets/index-abc.css')).toBe(false);
+  });
+
+  it('tries a download again only after a server error', () => {
+    expect(worthRetrying(503)).toBe(true);
+    expect(worthRetrying(404)).toBe(false);
+    expect(worthRetrying(200)).toBe(false);
   });
 });

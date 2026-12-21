@@ -2,9 +2,14 @@
 import {
   audioForFormat,
   cachePrefixFor,
+  FETCH_ATTEMPTS,
+  isOptionalShellFile,
+  PAGE_NETWORK_TIMEOUT_MS,
   readWorkerMessage,
+  RETRY_DELAY_MS,
   routeRequest,
   staleCaches,
+  worthRetrying,
   type AudioFormat,
 } from './precachePlan';
 
@@ -30,11 +35,40 @@ function fresh(path: string): Request {
   return new Request(scoped(path), { cache: 'reload' });
 }
 
-/** Keeps the page under the scope; a host that won't serve a folder still serves it by name. */
-async function cachePage(cache: Cache): Promise<void> {
-  for (const path of [PAGE, 'index.html']) {
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Downloads a shell file, trying again after a dropped connection or a server error. */
+async function download(path: string): Promise<Response> {
+  for (let attempt = 1; ; attempt += 1) {
     try {
       const response = await fetch(fresh(path));
+      if (!worthRetrying(response.status) || attempt >= FETCH_ATTEMPTS) {
+        return response;
+      }
+    } catch (error) {
+      if (attempt >= FETCH_ATTEMPTS) {
+        throw error;
+      }
+    }
+    await pause(RETRY_DELAY_MS * attempt);
+  }
+}
+
+async function keepFile(cache: Cache, path: string): Promise<void> {
+  const response = await download(path);
+  if (!response.ok) {
+    throw new Error(`${path} could not be downloaded (${String(response.status)}).`);
+  }
+  await cache.put(scoped(path), response);
+}
+
+/** Keeps the page under the scope; a host that won't serve a folder still serves it by name. */
+async function keepPage(cache: Cache): Promise<void> {
+  for (const path of [PAGE, 'index.html']) {
+    try {
+      const response = await download(path);
       if (response.ok) {
         await cache.put(scoped(PAGE), response);
         return;
@@ -46,11 +80,22 @@ async function cachePage(cache: Cache): Promise<void> {
   throw new Error('The game page could not be fetched.');
 }
 
-/** The page, scripts, styles, manifest and icons, so the game opens with no network at all. */
+/**
+ * The page, scripts, styles, manifest and icons, so the game opens with no network at all. The
+ * manifest and icons may fail without stopping the install; anything the game needs to run may
+ * not, so a broken version never replaces a working one.
+ */
 async function cacheShell(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
   const files = __SW_SHELL__.filter((path) => path !== PAGE);
-  await Promise.all([cache.addAll(files.map(fresh)), cachePage(cache)]);
+  await Promise.all([
+    keepPage(cache),
+    ...files.map((path) =>
+      isOptionalShellFile(path)
+        ? keepFile(cache, path).catch(() => undefined)
+        : keepFile(cache, path),
+    ),
+  ]);
 }
 
 /** Fetches the clips in this browser's encoding that aren't kept yet; offline, it tries next visit. */
@@ -81,6 +126,56 @@ function asPage(response: Response): Response {
         headers: response.headers,
       })
     : response;
+}
+
+const TIMED_OUT = Symbol('timed out');
+
+/**
+ * The game's page: from the network when it answers in time, so a new version reaches players
+ * even if its worker never managed to install; the kept copy offline, on a slow line or after a
+ * server error. The network's page is never kept, since the kept files must match the kept page.
+ */
+async function fromPage(request: Request): Promise<Response> {
+  // Past the browser's HTTP cache, which a host may let hold the page for minutes after a deploy.
+  const stop = new AbortController();
+  const network = fetch(request.url, { cache: 'no-cache', signal: stop.signal });
+  const failed = network.then(
+    () => false,
+    () => true,
+  );
+  const first = await Promise.race([
+    network.catch(() => null),
+    pause(PAGE_NETWORK_TIMEOUT_MS).then(() => TIMED_OUT),
+  ]);
+  if (first instanceof Response && first.ok) {
+    return asPage(first);
+  }
+  const kept = await caches.match(scoped(PAGE), { cacheName: SHELL_CACHE });
+  if (kept !== undefined) {
+    // Don't let a slow line keep downloading a page that won't be shown.
+    stop.abort();
+    return asPage(kept);
+  }
+  if (first instanceof Response) {
+    return asPage(first);
+  }
+  // Nothing kept: wait for the network after all, however slow.
+  return (await failed) ? Response.error() : asPage(await network);
+}
+
+/**
+ * A script or style this version doesn't list: likely one a newer page from the network asks
+ * for. A waiting newer version may already keep it, which matters if the line drops mid-visit.
+ */
+async function fromAnyKept(path: string, request: Request): Promise<Response> {
+  const names = (await caches.keys()).filter((name) => name.startsWith(prefix));
+  for (const name of names) {
+    const kept = await caches.match(scoped(path), { cacheName: name });
+    if (kept !== undefined) {
+      return kept;
+    }
+  }
+  return fetch(request);
 }
 
 async function fromShell(path: string, request: Request): Promise<Response> {
@@ -138,10 +233,12 @@ worker.addEventListener('fetch', (event) => {
   const path = new URL(request.url).pathname.slice(new URL(scope).pathname.length);
   const route = routeRequest(path, request.mode === 'navigate', __SW_SHELL__, __SW_AUDIO__);
   if (route === 'page') {
-    event.respondWith(fromShell(PAGE, request).then(asPage));
+    event.respondWith(fromPage(request));
   } else if (route === 'shell') {
     event.respondWith(fromShell(path, request));
   } else if (route === 'audio') {
     event.respondWith(fromAudio(path, event));
+  } else if (request.mode !== 'navigate' && path.startsWith('assets/')) {
+    event.respondWith(fromAnyKept(path, request));
   }
 });
