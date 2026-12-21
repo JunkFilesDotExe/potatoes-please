@@ -119,8 +119,8 @@ describe('directives and grading', () => {
   });
 
   it('raises line shift quotas to a cap and tightens the rules on later days', () => {
-    const quotas = [6, 7, 8, 13, 14, 30].map((day) => getDayDirective(day).quotaTarget);
-    expect(quotas).toEqual([24, 27, 30, 45, 45, 45]);
+    const quotas = [6, 7, 8, 13, 23, 24, 40].map((day) => getDayDirective(day).quotaTarget);
+    expect(quotas).toEqual([24, 27, 30, 45, 75, 75, 75]);
     expect(getDayDirective(7).code).toBe('strict_audit');
     const exportGrade = getDayDirective(8);
     const plan = getDayDirective(11);

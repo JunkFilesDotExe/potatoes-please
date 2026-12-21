@@ -4,6 +4,7 @@ import {
   runLine,
   runLineUntilDesk,
   takeFromDesk,
+  takeFromSack,
   type LineContext,
   type LineDelivery,
   type LineState,
@@ -20,11 +21,13 @@ export function lineContextFor(
   seed: number,
   dayNumber: number,
   directive: DirectiveSet,
+  drumOverhauled: boolean,
 ): LineContext {
   return {
     directive,
     seed: (seed ^ Math.imul(dayNumber, 0x2545f491)) >>> 0,
     jams: directive.shiftSeconds !== null,
+    drumOverhauled,
     spawn: (index) => spawnNextTuber(seed, dayNumber, index, directive),
   };
 }
@@ -41,7 +44,7 @@ export function stationsForDay(
 }
 
 function contextOf(state: ShiftState): LineContext {
-  return lineContextFor(state.seed, state.dayNumber, state.directive);
+  return lineContextFor(state.seed, state.dayNumber, state.directive, state.loadout.drumOverhauled);
 }
 
 /**
@@ -102,8 +105,8 @@ export function recordLineDeliveries(
 
 /**
  * Puts the next waiting potato on the empty desk. On a day without a clock the line is run ahead
- * until one arrives, so the player never waits; on a line shift the desk stays empty until the
- * belt brings one.
+ * until one arrives. On a line shift the belt's potato comes first; with nothing on the belt the
+ * player takes a raw one straight from the sack, so the desk is never idle while the clock runs.
  */
 export function refillDesk(state: ShiftState): ShiftCommandResult {
   if (!state.deskEmpty) {
@@ -116,7 +119,11 @@ export function refillDesk(state: ShiftState): ShiftCommandResult {
     line = run.line;
     booked = recordLineDeliveries(state, run.deliveries);
   }
-  const taken = takeFromDesk(line);
+  const fromBelt = takeFromDesk(line);
+  const taken =
+    fromBelt.item === null && state.directive.shiftSeconds !== null
+      ? takeFromSack(line, contextOf(state))
+      : fromBelt;
   if (taken.item === null) {
     return { state: { ...booked.state, line }, events: booked.events };
   }

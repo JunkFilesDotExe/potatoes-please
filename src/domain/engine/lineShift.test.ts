@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_LOADOUT, type ShiftLoadout } from '../economy/loadout';
 import type { StationKind } from '../factory/productionLine';
+import { deskQueue } from '../factory/lineSim';
 import { summarizeTuber } from '../potato/tuberMetrics';
 import { LINE_SHIFT_FIRST_DAY, LINE_SHIFT_SECONDS } from '../rules/directives';
 import { clearLineJam, LINE_PAY_SHARE, tickShift } from './lineShift';
@@ -13,7 +14,7 @@ function withStations(stations: readonly StationKind[]): ShiftLoadout {
 const FULL_LINE: StationKind[] = ['washer', 'drum', 'recirculator', 'corer', 'filter'];
 
 /**
- * Runs the clock in half-second ticks; a working player chutes whatever reaches the desk and
+ * Runs the clock in half-second ticks; a working player pots whatever reaches the desk and
  * clears jams.
  */
 function runFor(
@@ -27,8 +28,12 @@ function runFor(
     const outcome = tickShift(current, 0.5);
     current = outcome.state;
     events.push(...outcome.events);
-    while (working && !current.deskEmpty && current.phase === 'active') {
-      current = judgeCurrentTuber(current, 'chute').state;
+    // A working player clears one potato per half second. Chuting raw potatoes from the sack
+    // would meet the quota on contraband alone and end the day, so everything goes in the pot.
+    if (working && !current.deskEmpty && current.phase === 'active') {
+      const judged = judgeCurrentTuber(current, 'pot');
+      current = judged.state;
+      events.push(...judged.events);
     }
     const jammed = current.line.stations.findIndex((station) => station.jammed);
     if (working && jammed > 0) {
@@ -64,11 +69,29 @@ describe('line shifts', () => {
   it('runs on the clock from the first line shift on', () => {
     const opened = startDay(LINE_SHIFT_FIRST_DAY, 12, withStations([])).state;
     expect(opened.directive.shiftSeconds).toBe(LINE_SHIFT_SECONDS);
-    expect(opened.deskEmpty).toBe(true);
     const ticked = tickShift(opened, 1);
     expect(ticked.state.elapsedSeconds).toBe(1);
-    expect(ticked.state.deskEmpty).toBe(false);
-    expect(ticked.events.some((event) => event.type === 'TuberArrived')).toBe(true);
+  });
+
+  it('hands the player a raw potato from the sack while the belt to the desk is empty', () => {
+    const opened = startDay(LINE_SHIFT_FIRST_DAY, 12, withStations(['washer', 'drum'])).state;
+    expect(opened.deskEmpty).toBe(false);
+    expect(deskQueue(opened.line)).toHaveLength(0);
+    expect(summarizeTuber(opened.currentTuber).skinRemainingRatio).toBeGreaterThan(0.9);
+    const judged = judgeCurrentTuber(opened, 'chute');
+    expect(judged.state.deskEmpty).toBe(false);
+    expect(judged.events.some((event) => event.type === 'TuberArrived')).toBe(true);
+  });
+
+  it('takes the belt potato before reaching into the sack', () => {
+    let state = startDay(LINE_SHIFT_FIRST_DAY, 12, withStations(['washer', 'drum'])).state;
+    for (let i = 0; i < 40 && deskQueue(state.line).length === 0; i += 1) {
+      state = tickShift(state, 0.5).state;
+    }
+    const waiting = deskQueue(state.line)[0];
+    expect(waiting).toBeDefined();
+    const next = judgeCurrentTuber(state, 'chute').state;
+    expect(next.currentTuber).toBe(waiting?.tuber);
   });
 
   it('lets the filter fill the pot while the player keeps the desk clear', () => {
@@ -89,7 +112,10 @@ describe('line shifts', () => {
       }
     }
     expect(linePasses).toBeGreaterThan(fromLine.length * 0.9);
-    expect(state.quotaCompleted).toBe(linePasses);
+    const deskPasses = events.filter(
+      (event) => event.type === 'TuberJudged' && event.source === 'desk' && event.judgment.passed,
+    ).length;
+    expect(state.quotaCompleted).toBe(linePasses + deskPasses);
     expect(idle.state.lineJudged).toBeLessThan(state.lineJudged);
   });
 
@@ -111,8 +137,8 @@ describe('line shifts', () => {
     let drum = -1;
     for (let i = 0; i < 400 && drum < 0 && state.phase === 'active'; i += 1) {
       state = tickShift(state, 0.5).state;
-      while (!state.deskEmpty && state.phase === 'active') {
-        state = judgeCurrentTuber(state, 'chute').state;
+      if (!state.deskEmpty && state.phase === 'active') {
+        state = judgeCurrentTuber(state, 'pot').state;
       }
       drum = state.line.stations.findIndex((station) => station.jammed);
     }

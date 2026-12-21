@@ -63,6 +63,17 @@ function drawBlueprint(id: BlueprintId) {
           <path d="M22 49 L14 60 M42 49 L50 60 M10 60 L54 60" />
         </>
       );
+    case 'drum_overhaul':
+      return (
+        <>
+          <circle cx="26" cy="36" r="16" />
+          <circle cx="26" cy="36" r="6" stroke-dasharray="2 2" />
+          <circle cx="26" cy="36" r="2" />
+          <path d="M38 24 L54 8" />
+          <path d="M50 4 Q60 4 60 12 L56 14 L52 10 L50 4 Z" />
+          <path d="M8 58 L44 58" />
+        </>
+      );
     case 'eye_corer':
       return (
         <>

@@ -11,7 +11,8 @@ export type BlueprintId =
   | 'peeler_drum'
   | 'eye_corer'
   | 'optical_filter'
-  | 'recirculator';
+  | 'recirculator'
+  | 'drum_overhaul';
 
 export interface BlueprintSpec {
   readonly id: BlueprintId;
@@ -41,6 +42,13 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, BlueprintSpec>> = {
     dailyUpkeep: 8,
     requires: 'peeler_drum',
   },
+  drum_overhaul: {
+    id: 'drum_overhaul',
+    price: 600,
+    firstEvening: 11,
+    dailyUpkeep: 20,
+    requires: 'peeler_drum',
+  },
 };
 
 /** Catalog order: the order cards are listed in when nothing else decides. */
@@ -54,6 +62,7 @@ export const BLUEPRINT_IDS: readonly BlueprintId[] = [
   'eye_corer',
   'optical_filter',
   'recirculator',
+  'drum_overhaul',
 ];
 
 /** Extra pay per clean tuber that the shock-worker badge brings. */

@@ -114,10 +114,13 @@ export const LINE_SHIFT_FIRST_DAY = 6;
 /** A line shift lasts this many seconds of real time: eight hours on the canteen clock. */
 export const LINE_SHIFT_SECONDS = 360;
 
-/** The first line shift's quota; each later day adds a few, up to what a full line can manage. */
+/**
+ * The first line shift's quota; each later day adds a few. The cap sits near what a full line and
+ * a quick pair of hands can manage, so the last stretch keeps pressing.
+ */
 const LINE_SHIFT_FIRST_QUOTA = 24;
 const LINE_SHIFT_QUOTA_STEP = 3;
-const LINE_SHIFT_QUOTA_CAP = 45;
+const LINE_SHIFT_QUOTA_CAP = 75;
 
 function quotaForDay(dayNumber: number): number {
   if (dayNumber === 1) {

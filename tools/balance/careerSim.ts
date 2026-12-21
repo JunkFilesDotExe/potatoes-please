@@ -54,6 +54,7 @@ const BUY_ORDER: readonly BlueprintId[] = [
   'optical_filter',
   'eye_corer',
   'recirculator',
+  'drum_overhaul',
   'shock_worker_badge',
   'bourgeois_peeler',
   'inspection_lamp',
@@ -136,12 +137,20 @@ function playDay(
   return { state, seconds: Math.round(length), jams, byHand };
 }
 
-/** Plays a career from day 1, buying by `BUY_ORDER` each evening. */
-export function simulateCareer(player: PlayerModel, days: number, seed = 2026): readonly SimDay[] {
+/**
+ * Plays a career from day 1, buying by `BUY_ORDER` each evening. It yields between days so a long
+ * run doesn't starve the test runner.
+ */
+export async function simulateCareer(
+  player: PlayerModel,
+  days: number,
+  seed = 2026,
+): Promise<readonly SimDay[]> {
   const random = seededRandom(seed ^ 0x5eed);
   let career = NEW_CAREER;
   const result: SimDay[] = [];
   for (let dayNumber = 1; dayNumber <= days; dayNumber += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
     const { state, seconds, jams, byHand } = playDay(dayNumber, seed, career, player, random);
     const closed = closeDayBooks(
       {

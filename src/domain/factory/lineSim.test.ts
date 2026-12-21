@@ -27,11 +27,12 @@ import {
 const STRICT = getDayDirective(3);
 const POOL: readonly VarietyId[] = ['russet', 'red_import', 'sprouted', 'green_contraband'];
 
-function context(jams = false): LineContext {
+function context(jams = false, drumOverhauled = false): LineContext {
   return {
     directive: STRICT,
     seed: 77,
     jams,
+    drumOverhauled,
     spawn: (index) => generateTuber(POOL[index % POOL.length] ?? 'russet', 500 + index * 13),
   };
 }
@@ -262,5 +263,33 @@ describe('line run', () => {
     const cleared = clearJam(stuck, jammedAt, ctx);
     expect(cleared.stations[jammedAt]?.jammed).toBe(false);
     expect(cleared.stations[jammedAt]?.item?.drumPasses).toBe(1);
+  });
+
+  it('runs an overhauled drum faster and never jams it', () => {
+    const plain = context(true);
+    const overhauled = context(true, true);
+    const deliveredIn = (ctx: LineContext): { delivered: number; jams: number } => {
+      let state = line(['drum']);
+      let delivered = 0;
+      let jams = 0;
+      for (let i = 0; i < 300; i += 1) {
+        state = runLine(state, 1, ctx).line;
+        while (deskQueue(state).length > 0) {
+          state = takeFromDesk(state).line;
+          delivered += 1;
+        }
+        const jammed = state.stations.findIndex((station) => station.jammed);
+        if (jammed > 0) {
+          jams += 1;
+          state = clearJam(state, jammed, ctx);
+        }
+      }
+      return { delivered, jams };
+    };
+    const before = deliveredIn(plain);
+    const after = deliveredIn(overhauled);
+    expect(before.jams).toBeGreaterThan(0);
+    expect(after.jams).toBe(0);
+    expect(after.delivered).toBeGreaterThan(before.delivered * 1.15);
   });
 });

@@ -12,6 +12,8 @@ export interface ShiftLoadout {
   readonly payBonusPerCleanTuber: number;
   /** Machines on the line that work each potato before it reaches the desk. */
   readonly stations: readonly StationKind[];
+  /** A rebuilt drum: a quicker first pass that never jams. */
+  readonly drumOverhauled: boolean;
 }
 
 export const BASE_LOADOUT: ShiftLoadout = {
@@ -20,6 +22,7 @@ export const BASE_LOADOUT: ShiftLoadout = {
   inspectionLamp: false,
   payBonusPerCleanTuber: 0,
   stations: [],
+  drumOverhauled: false,
 };
 
 /** The blueprints that put a machine on the line, and the machine each one stands for. */
@@ -42,5 +45,6 @@ export function createLoadout(blueprints: readonly BlueprintId[]): ShiftLoadout 
     inspectionLamp: owns('inspection_lamp'),
     payBonusPerCleanTuber: owns('shock_worker_badge') ? SHOCK_WORKER_PAY_BONUS : 0,
     stations: STATION_BLUEPRINTS.filter(([id]) => owns(id)).map(([, kind]) => kind),
+    drumOverhauled: owns('drum_overhaul'),
   };
 }

@@ -150,6 +150,11 @@ export const RU_MESSAGES: LocalizedText = {
       effect: 'Гонит картофелину обратно в барабан, пока не сойдёт кожура, но не больше трёх раз.',
       flavor: 'Жёлоб, ремень от вентилятора и табличка «РУКИ НЕ СОВАТЬ».',
     },
+    drum_overhaul: {
+      name: 'Капремонт барабана',
+      effect: 'Барабан перебран: первый проход короче, а заедать он больше не будет.',
+      flavor: 'Новые подшипники из ящика с трафаретом «НА ЭКСПОРТ».',
+    },
   },
   line: {
     stripLabel: 'Производственная линия',
@@ -162,7 +167,6 @@ export const RU_MESSAGES: LocalizedText = {
     jammed: 'Заело',
     tapToClear: 'Нажми, чтобы прочистить',
     deskQueue: (count) => `ждут: ${String(count)}`,
-    waitingForBelt: 'Ждём ленту…',
     lineFine: (amount) => `Штраф линии ${formatCredits('ru', amount)}`,
     crankTitle: 'Прочистить затор',
     crankHint: 'Крути рукоятку, пока барабан не пойдёт. Часы не ждут.',
