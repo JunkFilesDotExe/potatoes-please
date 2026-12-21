@@ -78,6 +78,15 @@ export interface LocalizedText {
     readonly endingStats: (daysOnLine: number, savings: number) => string;
     readonly newCareer: string;
   };
+  /** The Ministry's limit on debt, and the ending past it. */
+  readonly dismissal: {
+    readonly warning: (limit: number) => string;
+    readonly heading: string;
+    readonly body: string;
+    readonly stats: (daysOnLine: number, debt: number) => string;
+    /** The day that went past the limit, so the ending shows what did it. */
+    readonly lastBooks: (net: number) => string;
+  };
   readonly blueprints: Readonly<
     Record<BlueprintId, { readonly name: string; readonly effect: string; readonly flavor: string }>
   >;

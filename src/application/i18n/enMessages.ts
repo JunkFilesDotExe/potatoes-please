@@ -118,6 +118,15 @@ export const EN_MESSAGES: LocalizedText = {
       `Days on the line: ${String(days)}. Left on the books: ${formatCredits('en', savings)}.`,
     newCareer: 'Start a new career',
   },
+  dismissal: {
+    warning: (limit) =>
+      `The Ministry dismisses anyone more than ${formatCredits('en', limit)} in debt.`,
+    heading: 'Dismissed',
+    body: 'The Ministry has no use for a worker this deep in debt. Your bunk goes to someone off the next train.',
+    stats: (days, debt) =>
+      `Days on the line: ${String(days)}. Owed to the Ministry: ${formatCredits('en', debt)}.`,
+    lastBooks: (net) => `The last day's books closed at ${formatCredits('en', net)}.`,
+  },
   blueprints: {
     bourgeois_peeler: {
       name: 'Bourgeois Y-Peeler',
